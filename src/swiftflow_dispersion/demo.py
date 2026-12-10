@@ -36,11 +36,11 @@ def main():
         except ImportError as error:
             parser.error(f"Video rendering requires the visual extra ({error})")
 
-    with TemporaryDirectory(prefix=".gasdispersion3d-demo-", dir=destination.parent) as stage:
+    with TemporaryDirectory(prefix=".swiftflow-dispersion-demo-", dir=destination.parent) as stage:
         output = Path(stage) / "example"
         output.mkdir()
         inputs = output / "examples"
-        _copy_resource(files("gasdispersion3d").joinpath("demo_data"), inputs)
+        _copy_resource(files("swiftflow_dispersion").joinpath("demo_data"), inputs)
         if not args.inputs_only:
             suite = inputs / "obstacles"
             fields = output / "fields"

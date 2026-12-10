@@ -6,10 +6,10 @@ from unittest.mock import patch
 
 import numpy as np
 
-from gasdispersion3d import CartesianGrid, ReleaseHistory, run_face_wind_history
-from gasdispersion3d.plume import PlumeCoupling, run_plume
-from gasdispersion3d.transport import face_transport_operator
-from gasdispersion3d.wind import FaceWind, inflow_field, obstacle_wind, rasterize_boxes
+from swiftflow_dispersion import CartesianGrid, ReleaseHistory, run_face_wind_history
+from swiftflow_dispersion.plume import PlumeCoupling, run_plume
+from swiftflow_dispersion.transport import face_transport_operator
+from swiftflow_dispersion.wind import FaceWind, inflow_field, obstacle_wind, rasterize_boxes
 
 
 class PlumeWindHistoryTests(unittest.TestCase):
@@ -41,7 +41,7 @@ class PlumeWindHistoryTests(unittest.TestCase):
         settings = dict(duration_s=3.7, output_interval_s=.6, max_step_s=.17)
         reference = run_face_wind_history(grid, periods, solid, source_cell_xyz=cell,
                                           release_history=source, **settings)
-        with patch("gasdispersion3d.plume.face_transport_operator",
+        with patch("swiftflow_dispersion.plume.face_transport_operator",
                    wraps=face_transport_operator) as build_operator:
             plume = run_plume(grid, None, solid, [(cell, source, 290.)], diagnose=None,
                               ambient_density_kg_m3=1.2, ambient_temperature_k=290.,

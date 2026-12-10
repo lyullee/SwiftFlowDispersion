@@ -6,9 +6,9 @@ import unittest
 
 import numpy as np
 
-from gasdispersion3d.scenario import run_hydrogen_case
-from gasdispersion3d.spray import delayed_release, droplet_vapor_cells
-from gasdispersion3d.transport import CartesianGrid, ReleaseHistory
+from swiftflow_dispersion.scenario import run_hydrogen_case
+from swiftflow_dispersion.spray import delayed_release, droplet_vapor_cells
+from swiftflow_dispersion.transport import CartesianGrid, ReleaseHistory
 
 
 class SprayTests(unittest.TestCase):

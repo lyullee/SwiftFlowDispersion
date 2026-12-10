@@ -1,4 +1,4 @@
-name: Build and publish GasDispersion3D
+name: Build and publish SwiftFlow Dispersion
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gasdispersion3d-release
+  group: swiftflow-dispersion-release
   cancel-in-progress: false
 
 jobs:
@@ -37,12 +37,12 @@ jobs:
           python -m twine check --strict dist/*
           wheel="$(find dist -name '*.whl' -print -quit)"
           python -m pip install "${wheel}[cryogenic,fast,test]"
-          gasdispersion3d-demo "$RUNNER_TEMP/demo-inputs" --inputs-only
-          gasdispersion3d "$RUNNER_TEMP/lh2.npz" --case "$RUNNER_TEMP/demo-inputs/examples/synthetic_hydrogen.json"
+          swiftflow-dispersion-demo "$RUNNER_TEMP/demo-inputs" --inputs-only
+          swiftflow-dispersion "$RUNNER_TEMP/lh2.npz" --case "$RUNNER_TEMP/demo-inputs/examples/synthetic_hydrogen.json"
           python -m pytest -q
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: gasdispersion3d-distributions
+          name: swiftflow-dispersion-distributions
           path: dist/
           if-no-files-found: error
 
@@ -56,6 +56,6 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: gasdispersion3d-distributions
+          name: swiftflow-dispersion-distributions
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1

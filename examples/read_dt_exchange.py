@@ -1,4 +1,4 @@
-"""Read a GasDispersion3D v2 binary exchange bundle with the Python standard library."""
+"""Read a SwiftFlow Dispersion v2 binary exchange bundle with the Python standard library."""
 
 import argparse
 from array import array

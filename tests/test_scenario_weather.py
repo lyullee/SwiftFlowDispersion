@@ -9,11 +9,11 @@ import unittest
 import numpy as np
 from scipy.ndimage import map_coordinates
 
-from gasdispersion3d.exchange import export_diagnostic
-from gasdispersion3d.receptors import first_order_response, sample_point
-from gasdispersion3d.scenario import _combine_jet_sources, _jet_wind_at, _weather_periods, run_hydrogen_case
-from gasdispersion3d.transport import CartesianGrid, ReleaseHistory
-from gasdispersion3d.wind import (
+from swiftflow_dispersion.exchange import export_diagnostic
+from swiftflow_dispersion.receptors import first_order_response, sample_point
+from swiftflow_dispersion.scenario import _combine_jet_sources, _jet_wind_at, _weather_periods, run_hydrogen_case
+from swiftflow_dispersion.transport import CartesianGrid, ReleaseHistory
+from swiftflow_dispersion.wind import (
     FaceWind, divergence, inflow_field, obstacle_wind, rasterize_boxes, two_height_inflow_field,
 )
 

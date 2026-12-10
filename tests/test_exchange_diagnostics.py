@@ -10,7 +10,7 @@ import unittest
 
 import numpy as np
 
-from gasdispersion3d.exchange import export_diagnostic
+from swiftflow_dispersion.exchange import export_diagnostic
 
 
 class ExchangeDiagnosticsTests(unittest.TestCase):

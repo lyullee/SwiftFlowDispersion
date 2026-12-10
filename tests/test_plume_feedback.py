@@ -4,12 +4,12 @@ import unittest
 
 import numpy as np
 
-from gasdispersion3d import CartesianGrid, ReleaseHistory
-from gasdispersion3d.plume import (
+from swiftflow_dispersion import CartesianGrid, ReleaseHistory
+from swiftflow_dispersion.plume import (
     GRAVITY, PlumeCoupling, _drift, _implicit_drag_step, _mixture_momentum_step, run_plume,
 )
-from gasdispersion3d.transport import face_transport_operator
-from gasdispersion3d.wind import FaceWind
+from swiftflow_dispersion.transport import face_transport_operator
+from swiftflow_dispersion.wind import FaceWind
 
 
 class PlumeFeedbackTests(unittest.TestCase):
@@ -72,7 +72,7 @@ class PlumeFeedbackTests(unittest.TestCase):
         np.testing.assert_allclose(blocked.retained, blocked.emitted, rtol=1e-13, atol=0.)
 
     def test_compiled_terminal_drift_matches_numpy_at_both_faces(self):
-        from gasdispersion3d.fast_flux import terminal_vertical_exchange
+        from swiftflow_dispersion.fast_flux import terminal_vertical_exchange
 
         rng = np.random.default_rng(23)
         solid = rng.random((8, 5, 6)) < .2
@@ -128,7 +128,7 @@ class PlumeFeedbackTests(unittest.TestCase):
         np.testing.assert_allclose(states[0].means, states[1].means, rtol=1e-7, atol=1e-9)
 
     def test_time_averaged_drift_weight_scales_the_full_velocity(self):
-        from gasdispersion3d.fast_flux import momentum_velocity, momentum_velocity_parallel
+        from swiftflow_dispersion.fast_flux import momentum_velocity, momentum_velocity_parallel
 
         state = np.zeros((2, 1, 1, 5))
         state[0, 0, 0, 2:5] = [3., 4., 0.]
@@ -167,7 +167,7 @@ class PlumeFeedbackTests(unittest.TestCase):
         np.testing.assert_array_equal(result.means[:, 3, 0, 0, 0], 0.)
 
     def test_parallel_face_loops_preserve_transport_and_closed_faces(self):
-        from gasdispersion3d.fast_flux import internal_exchange, internal_exchange_parallel
+        from swiftflow_dispersion.fast_flux import internal_exchange, internal_exchange_parallel
 
         rng = np.random.default_rng(731)
         grid = CartesianGrid((17, 11, 7), (1., .75, .5))
@@ -199,7 +199,7 @@ class PlumeFeedbackTests(unittest.TestCase):
                 np.testing.assert_array_equal(actual, expected)
 
     def test_parallel_damping_and_averaging_keep_the_same_cell_updates(self):
-        from gasdispersion3d.fast_flux import damp_and_accumulate, damp_and_accumulate_parallel
+        from swiftflow_dispersion.fast_flux import damp_and_accumulate, damp_and_accumulate_parallel
 
         rng = np.random.default_rng(508)
         before = rng.normal(size=(7, 11, 17, 6))
@@ -226,7 +226,7 @@ class PlumeFeedbackTests(unittest.TestCase):
         np.testing.assert_array_equal(actual.emitted, expected.emitted)
 
     def test_opposing_face_outflows_share_one_speed_bound(self):
-        from gasdispersion3d.fast_flux import internal_exchange
+        from swiftflow_dispersion.fast_flux import internal_exchange
 
         state = np.array([0., 1., 0.]).reshape(3, 1, 1, 1)
         speed = np.array([-2., .25, 2.]).reshape(3, 1, 1)

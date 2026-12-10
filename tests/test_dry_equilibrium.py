@@ -4,8 +4,8 @@ import unittest
 
 import numpy as np
 
-from gasdispersion3d.cryogenic import FlashState, ideal_dry_mixture
-from gasdispersion3d.moisture import CP_AIR, CP_H2, M_AIR, M_H2, R
+from swiftflow_dispersion.cryogenic import FlashState, ideal_dry_mixture
+from swiftflow_dispersion.moisture import CP_AIR, CP_H2, M_AIR, M_H2, R
 
 
 def bracketed_temperature(mass, cold_j_m3, ambient, pressure, low, high):

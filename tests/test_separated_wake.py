@@ -4,8 +4,8 @@ import unittest
 
 import numpy as np
 
-from gasdispersion3d import CartesianGrid
-from gasdispersion3d.wind import (
+from swiftflow_dispersion import CartesianGrid
+from swiftflow_dispersion.wind import (
     _box_wake_coordinates, divergence, inflow_field, obstacle_wind, rasterize_boxes,
 )
 

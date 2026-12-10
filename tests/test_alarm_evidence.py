@@ -1,6 +1,6 @@
 import numpy as np
 
-from gasdispersion3d.alarm_evidence import (
+from swiftflow_dispersion.alarm_evidence import (
     thermal_alarm_disagreement,
     thermal_column_estimate,
     thermal_pair_estimate,

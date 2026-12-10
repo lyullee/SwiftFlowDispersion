@@ -6,8 +6,8 @@ import numpy as np
 from scipy.integrate import dblquad
 from scipy.stats import poisson
 
-from gasdispersion3d import CartesianGrid, ReleaseHistory, run_particles
-from gasdispersion3d.wind import FaceWind, inflow_field, obstacle_wind, rasterize_boxes
+from swiftflow_dispersion import CartesianGrid, ReleaseHistory, run_particles
+from swiftflow_dispersion.wind import FaceWind, inflow_field, obstacle_wind, rasterize_boxes
 
 
 class ParticleTests(unittest.TestCase):

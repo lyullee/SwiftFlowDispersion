@@ -1,10 +1,10 @@
-# GasDispersion3D
+# SwiftFlow Dispersion
 
 **Fast 3D gas dispersion modeling around buildings, barriers, and industrial equipment**
 
-GasDispersion3D calculates time-resolved hydrogen concentration on a Cartesian grid. The Python engine combines obstacle-aware diagnostic winds, conservative finite-volume transport, and optional cryogenic source physics. It can report concentrations at receptors or export a gridded field for a digital twin. The current research alpha focuses on hydrogen and liquid hydrogen (LH₂) scenarios.
+SwiftFlow Dispersion calculates time-resolved hydrogen concentration on a Cartesian grid. The Python engine combines obstacle-aware diagnostic winds, conservative finite-volume transport, and optional cryogenic source physics. It can report concentrations at receptors or export a gridded field for a digital twin. The current research alpha focuses on hydrogen and liquid hydrogen (LH₂) scenarios. The first source archive used the name GasDispersion3D. See the [original version](https://doi.org/10.5281/zenodo.25074365) for historical citations.
 
-[PyPI](https://pypi.org/project/gasdispersion3d/0.1.0a1/) · [Zenodo archive](https://doi.org/10.5281/zenodo.25074365) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/GasDispersion3D/issues)
+[PyPI](https://pypi.org/project/swiftflow-dispersion/0.1.0a2/) · [Zenodo archive](https://doi.org/10.5281/zenodo.25074579) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/SwiftFlowDispersion/issues)
 
 [![Animated comparison of six synthetic LH₂ dispersion scenarios](docs/media/dispersion-preview.gif)](docs/media/overview.mp4)
 
@@ -44,9 +44,9 @@ source .venv/bin/activate
 Install the alpha release and its example dependencies from PyPI. The smoke case runs without an input file and writes a passive scalar test field.
 
 ~~~shell
-python -m pip install "gasdispersion3d[cryogenic,fast,visual]==0.1.0a1"
-gasdispersion3d --help
-gasdispersion3d smoke.npz
+python -m pip install "swiftflow-dispersion[cryogenic,fast,visual]==0.1.0a2"
+swiftflow-dispersion --help
+swiftflow-dispersion smoke.npz
 ~~~
 
 | Extra | What it enables |
@@ -56,15 +56,15 @@ gasdispersion3d smoke.npz
 | `visual` | PyVista, Pillow and FFmpeg support for the example renderer |
 | `test` | Pytest for local development |
 
-The first compiled run can spend time building Numba kernels. If the command is unavailable in your shell, use `python -m gasdispersion3d` with the same Python environment.
+The first compiled run can spend time building Numba kernels. If the command is unavailable in your shell, use `python -m swiftflow_dispersion` with the same Python environment.
 
 ## Run the synthetic LH₂ example
 
 The installed package can export editable input files without a Git checkout.
 
 ~~~shell
-gasdispersion3d-demo demo-inputs --inputs-only
-gasdispersion3d lh2-field.npz --case demo-inputs/examples/synthetic_hydrogen.json --exchange-dir lh2-exchange --profile
+swiftflow-dispersion-demo demo-inputs --inputs-only
+swiftflow-dispersion lh2-field.npz --case demo-inputs/examples/synthetic_hydrogen.json --exchange-dir lh2-exchange --profile
 ~~~
 
 The [example input](examples/synthetic_hydrogen.json) places a rectangular obstacle downwind of an LH₂ source. It runs for 14 simulated seconds with one-second field outputs. The optional exchange directory provides a manifest and binary arrays for an independent consumer. The [reference reader](examples/read_dt_exchange.py) can check the exchange files. Use new destinations for each run.
@@ -74,7 +74,7 @@ The [example input](examples/synthetic_hydrogen.json) places a rectangular obsta
 With the PyPI extras installed, run the bundled obstacle examples and render two camera views.
 
 ~~~shell
-gasdispersion3d-demo demo-output --workers 5 --side-video
+swiftflow-dispersion-demo demo-output --workers 5 --side-video
 ~~~
 
 Open `demo-output/media/overview.mp4` or `demo-output/media/overview-side.mp4`. The same folder contains PNG previews and per-case clips. `demo-output/fields/` contains the NPZ fields, and `demo-output/examples/` contains the editable scenario inputs. Omit `--side-video` to render the perspective view only. PyVista requires a compatible off-screen VTK runtime.
@@ -102,7 +102,7 @@ Copy [the small example](examples/synthetic_hydrogen.json) and edit the JSON. Gr
 Keep the source and receptor supports in the fluid domain. See the [model and file guide](docs/USER_GUIDE.md) for the source conventions, time axis, and result units.
 
 ~~~shell
-gasdispersion3d custom-field.npz --case custom-case.json --profile
+swiftflow-dispersion custom-field.npz --case custom-case.json --profile
 ~~~
 
 ## Read the outputs
@@ -124,7 +124,7 @@ The figures use spatial interpolation between cell centers and display interpola
 import json
 from pathlib import Path
 
-from gasdispersion3d.scenario import run_hydrogen_case
+from swiftflow_dispersion.scenario import run_hydrogen_case
 
 case_path = Path("demo-inputs/examples/synthetic_hydrogen.json")
 case = json.loads(case_path.read_text(encoding="utf-8"))
@@ -132,7 +132,7 @@ summary = run_hydrogen_case(case, Path("api-demo.npz"), profile=True)
 print(summary["peak_volume_above_4volpct_m3"])
 ~~~
 
-Use `gasdispersion3d.batch.run_batch` for independent cases and `gasdispersion3d.exchange.export_diagnostic` for digital-twin files.
+Use `swiftflow_dispersion.batch.run_batch` for independent cases and `swiftflow_dispersion.exchange.export_diagnostic` for digital-twin files.
 
 ## Validation and model scope
 
@@ -140,4 +140,4 @@ The [validation notes](docs/VALIDATION.md) summarize results for public LH₂ re
 
 ## License and citation
 
-GasDispersion3D is distributed under the [MIT License](LICENSE). Cite the revision used in your calculations with [CITATION.cff](CITATION.cff). [PlumeSwift](https://github.com/lyullee/plumeswift) and [QES](https://github.com/UtahEFD/QES-Public) are separate historical or comparison projects with their own licenses.
+SwiftFlow Dispersion is distributed under the [MIT License](LICENSE). Cite the revision used in your calculations with [CITATION.cff](CITATION.cff). [PlumeSwift](https://github.com/lyullee/plumeswift) and [QES](https://github.com/UtahEFD/QES-Public) are separate historical or comparison projects with their own licenses.

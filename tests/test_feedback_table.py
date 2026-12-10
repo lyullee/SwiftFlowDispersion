@@ -5,8 +5,8 @@ import unittest
 
 import numpy as np
 
-from gasdispersion3d.feedback_table import make_feedback_lookup
-from gasdispersion3d.moisture import CP_H2, M_H2, R
+from swiftflow_dispersion.feedback_table import make_feedback_lookup
+from swiftflow_dispersion.moisture import CP_H2, M_H2, R
 
 
 @unittest.skipUnless(importlib.util.find_spec("numba"), "Requires the fast extra")

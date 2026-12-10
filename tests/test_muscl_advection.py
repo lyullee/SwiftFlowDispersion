@@ -3,8 +3,8 @@ import importlib.util
 import numpy as np
 import pytest
 
-from gasdispersion3d.transport import CartesianGrid, face_transport_operator
-from gasdispersion3d.wind import FaceWind
+from swiftflow_dispersion.transport import CartesianGrid, face_transport_operator
+from swiftflow_dispersion.wind import FaceWind
 
 
 pytestmark = pytest.mark.skipif(importlib.util.find_spec("numba") is None, reason="MUSCL requires the fast extra")

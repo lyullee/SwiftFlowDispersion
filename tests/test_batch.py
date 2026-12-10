@@ -8,7 +8,7 @@ import unittest
 
 import numpy as np
 
-from gasdispersion3d.batch import run_batch
+from swiftflow_dispersion.batch import run_batch
 
 
 @unittest.skipUnless(importlib.util.find_spec("CoolProp"), "Requires the cryogenic extra")

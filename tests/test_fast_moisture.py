@@ -6,7 +6,7 @@ import unittest
 
 import numpy as np
 
-from gasdispersion3d.moisture import (
+from swiftflow_dispersion.moisture import (
     CP_H2, CP_VAPOR, M_H2, TRIPLE_K, VAPORIZATION_J_KG, _moist_state,
     ideal_moist_mixture, saturation_pressure,
 )

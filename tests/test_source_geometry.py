@@ -5,9 +5,9 @@ from dataclasses import replace
 
 import numpy as np
 
-from gasdispersion3d import CartesianGrid
-from gasdispersion3d.jet import check_clear_centerline, integrate_gas_jet, source_footprint
-from gasdispersion3d.source_geometry import box_source_weights
+from swiftflow_dispersion import CartesianGrid
+from swiftflow_dispersion.jet import check_clear_centerline, integrate_gas_jet, source_footprint
+from swiftflow_dispersion.source_geometry import box_source_weights
 
 
 class SourceGeometryTests(unittest.TestCase):

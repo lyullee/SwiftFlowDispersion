@@ -1,8 +1,8 @@
 import numpy as np
 
-from gasdispersion3d.jet import JetSection, integrate_gas_jet
-from gasdispersion3d.jet_receptors import combine_jet_probe, jet_probe_hits
-from gasdispersion3d.moisture import CP_H2, JetMoistAir
+from swiftflow_dispersion.jet import JetSection, integrate_gas_jet
+from swiftflow_dispersion.jet_receptors import combine_jet_probe, jet_probe_hits
+from swiftflow_dispersion.moisture import CP_H2, JetMoistAir
 
 
 def test_jet_probe_samples_only_between_nozzle_and_handoff():

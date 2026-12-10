@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from gasdispersion3d import CartesianGrid
-from gasdispersion3d.receptors import sample_point
+from swiftflow_dispersion import CartesianGrid
+from swiftflow_dispersion.receptors import sample_point
 
 
 def test_point_receptor_on_noncubic_grid():

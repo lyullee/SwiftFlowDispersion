@@ -2,9 +2,9 @@
 
 import unittest
 
-from gasdispersion3d.cryogenic import FlashState, PoolSettings, hydrogen_flash, partition_release
-from gasdispersion3d.moisture import FUSION_J_KG, TRIPLE_K
-from gasdispersion3d.transport import ReleaseHistory
+from swiftflow_dispersion.cryogenic import FlashState, PoolSettings, hydrogen_flash, partition_release
+from swiftflow_dispersion.moisture import FUSION_J_KG, TRIPLE_K
+from swiftflow_dispersion.transport import ReleaseHistory
 
 try:
     from CoolProp.CoolProp import PropsSI
