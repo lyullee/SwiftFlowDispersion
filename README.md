@@ -4,7 +4,7 @@
 
 GasDispersion3D calculates time-resolved hydrogen concentration on a Cartesian grid. The Python engine combines obstacle-aware diagnostic winds, conservative finite-volume transport, and optional cryogenic source physics. It can report concentrations at receptors or export a gridded field for a digital twin. The current research alpha focuses on hydrogen and liquid hydrogen (LH₂) scenarios.
 
-[Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/GasDispersion3D/issues)
+[PyPI](https://pypi.org/project/gasdispersion3d/0.1.0a1/) · [Zenodo archive](https://doi.org/10.5281/zenodo.25074365) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/GasDispersion3D/issues)
 
 [![Animated comparison of six synthetic LH₂ dispersion scenarios](docs/media/dispersion-preview.gif)](docs/media/overview.mp4)
 
@@ -23,11 +23,9 @@ Each panel shows a different synthetic layout under the same release and wind. R
 
 ## Install and check the command
 
-Clone this repository and create a virtual environment with Python 3.11 or later.
+Create a virtual environment with Python 3.11 or later.
 
 ~~~shell
-git clone https://github.com/lyullee/GasDispersion3D.git
-cd GasDispersion3D
 python -m venv .venv
 ~~~
 
@@ -43,10 +41,10 @@ python -m venv .venv
 source .venv/bin/activate
 ~~~
 
-Install the engine from the clone. The smoke case runs without an input file and writes a passive scalar test field.
+Install the alpha release and its example dependencies from PyPI. The smoke case runs without an input file and writes a passive scalar test field.
 
 ~~~shell
-python -m pip install -e ".[cryogenic,fast]"
+python -m pip install "gasdispersion3d[cryogenic,fast,visual]==0.1.0a1"
 gasdispersion3d --help
 gasdispersion3d smoke.npz
 ~~~
@@ -62,25 +60,28 @@ The first compiled run can spend time building Numba kernels. If the command is 
 
 ## Run the synthetic LH₂ example
 
+The installed package can export editable input files without a Git checkout.
+
 ~~~shell
-gasdispersion3d lh2-field.npz --case examples/synthetic_hydrogen.json --exchange-dir lh2-exchange --profile
-python examples/read_dt_exchange.py lh2-exchange
+gasdispersion3d-demo demo-inputs --inputs-only
+gasdispersion3d lh2-field.npz --case demo-inputs/examples/synthetic_hydrogen.json --exchange-dir lh2-exchange --profile
 ~~~
 
-The [example input](examples/synthetic_hydrogen.json) places a rectangular obstacle downwind of an LH₂ source. It runs for 14 simulated seconds with one-second field outputs. The optional exchange directory provides a manifest and binary arrays for an independent consumer. Use a new output file and a new exchange directory for each run.
+The [example input](examples/synthetic_hydrogen.json) places a rectangular obstacle downwind of an LH₂ source. It runs for 14 simulated seconds with one-second field outputs. The optional exchange directory provides a manifest and binary arrays for an independent consumer. The [reference reader](examples/read_dt_exchange.py) can check the exchange files. Use new destinations for each run.
 
 ## Reproduce the six 3D examples
 
+With the PyPI extras installed, run the bundled obstacle examples and render two camera views.
+
 ~~~shell
-python -m pip install -e ".[cryogenic,fast,visual]"
-gasdispersion3d-batch examples/obstacles/cases.json demo-fields --workers 5 --profile
-python examples/obstacles/render_demo.py examples/obstacles --fields demo-fields --output demo-media
-python examples/obstacles/render_demo.py examples/obstacles --fields demo-fields --output demo-media --side-video
+gasdispersion3d-demo demo-output --workers 5 --side-video
 ~~~
+
+Open `demo-output/media/overview.mp4` or `demo-output/media/overview-side.mp4`. The same folder contains PNG previews and per-case clips. `demo-output/fields/` contains the NPZ fields, and `demo-output/examples/` contains the editable scenario inputs. Omit `--side-video` to render the perspective view only. PyVista requires a compatible off-screen VTK runtime.
 
 The batch runs a single barrier, offset double barriers, a standalone building, a service corridor, a three-sided yard, and staggered equipment blocks. All six examples use a 64 × 48 × 36 grid, cells of 1 × 1 × 0.75 m, a 4 m/s westerly reference wind at 10 m, and a 0.35 kg/s downward release lasting 16 s. Each example simulates 30 s. The renderer plays those 30 s in about ten seconds. PyVista uses an off-screen VTK backend and requires a compatible graphics runtime.
 
-`demo-media/` receives comparison PNGs and MP4s, and each case gets its own images and clips. `--workers 5` runs up to five independent cases concurrently. Set the value to one to run them sequentially. The batch expects a new destination, and the side-video command adds the lower view to the same rendered output. Both sets of videos use the same fields.
+`--workers 5` runs up to five independent cases concurrently. Set it to one to run cases sequentially. Both views use the same computed fields. For development, clone the repository and run `python -m pip install -e ".[cryogenic,fast,visual,test]"`.
 
 ## Run your own case
 
@@ -125,7 +126,7 @@ from pathlib import Path
 
 from gasdispersion3d.scenario import run_hydrogen_case
 
-case_path = Path("examples/synthetic_hydrogen.json")
+case_path = Path("demo-inputs/examples/synthetic_hydrogen.json")
 case = json.loads(case_path.read_text(encoding="utf-8"))
 summary = run_hydrogen_case(case, Path("api-demo.npz"), profile=True)
 print(summary["peak_volume_above_4volpct_m3"])

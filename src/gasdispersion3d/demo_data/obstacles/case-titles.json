@@ -1,0 +1,8 @@
+{
+  "01-wall": "Crosswind barrier",
+  "02-baffles": "Offset double barriers",
+  "03-building": "Standalone building",
+  "04-corridor": "Service corridor",
+  "05-yard": "Three-sided containment yard",
+  "06-equipment": "Staggered equipment blocks"
+}

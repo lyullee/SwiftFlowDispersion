@@ -1,0 +1,25 @@
+{
+  "cells": [40, 24, 16],
+  "spacing_m": [1.0, 1.0, 0.75],
+  "boxes": [[21, 9, 5, 6, 4]],
+  "ambient": {"temperature_k": 293.15, "pressure_pa": 101325.0},
+  "wind": {"speed_m_s": 4.0, "from_deg": 270, "reference_height_m": 10, "roughness_m": 0.02},
+  "source": {
+    "pressure_pa": 326325,
+    "temperature_k": 22,
+    "times_s": [0, 3, 6],
+    "rates_kg_s": [0.12, 0.08],
+    "vapor_xyz_m": [9.5, 12.5, 0.55]
+  },
+  "pool": {
+    "area_m2": 0.5,
+    "effusivity": 1000,
+    "ground_temperature_k": 293.15,
+    "capture_fraction": 1.0,
+    "vapor_xyz_m": [9.5, 12.5, 0.0]
+  },
+  "duration_s": 14,
+  "output_interval_s": 1,
+  "max_step_s": 0.2,
+  "neutral_mixing": true
+}

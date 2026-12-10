@@ -22,11 +22,17 @@ test = ["pytest>=8"]
 [project.scripts]
 gasdispersion3d = "gasdispersion3d.__main__:main"
 gasdispersion3d-batch = "gasdispersion3d.batch:main"
+gasdispersion3d-demo = "gasdispersion3d.demo:main"
 
 [project.urls]
 Repository = "https://github.com/lyullee/GasDispersion3D"
 Issues = "https://github.com/lyullee/GasDispersion3D/issues"
+Archive = "https://doi.org/10.5281/zenodo.25074365"
 
 [tool.setuptools.packages.find]
+namespaces = false
 where = ["src"]
 include = ["gasdispersion3d"]
+
+[tool.setuptools.package-data]
+gasdispersion3d = ["demo_data/*.json", "demo_data/obstacles/*.json", "demo_data/obstacles/inputs/*.json"]

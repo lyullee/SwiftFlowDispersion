@@ -7,6 +7,7 @@ authors:
     family-names: Lee
     alias: lyullee
 version: "0.1.0a1"
+doi: "10.5281/zenodo.25074365"
 repository-code: "https://github.com/lyullee/GasDispersion3D"
 license: MIT
 keywords:
