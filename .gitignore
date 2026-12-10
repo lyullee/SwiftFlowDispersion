@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.nbc
+*.nbi
+*.egg-info/
+build/
+dist/
+demo-fields/
+demo-media/
+lh2-exchange/
+*.npz

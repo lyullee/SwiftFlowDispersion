@@ -1,0 +1,239 @@
+"""Conservation checks for dry cloud heat transfer and signed vertical slip."""
+
+import unittest
+
+import numpy as np
+
+from gasdispersion3d import CartesianGrid, ReleaseHistory
+from gasdispersion3d.plume import (
+    GRAVITY, PlumeCoupling, _drift, _implicit_drag_step, _mixture_momentum_step, run_plume,
+)
+from gasdispersion3d.transport import face_transport_operator
+from gasdispersion3d.wind import FaceWind
+
+
+class PlumeFeedbackTests(unittest.TestCase):
+    def setUp(self):
+        self.grid = CartesianGrid((1, 1, 4), (1., 1., .5))
+        self.wind = FaceWind(np.zeros((4, 1, 2)), np.zeros((4, 2, 1)), np.zeros((5, 1, 1)))
+        self.history = ReleaseHistory((0., 1.), (0.1,))
+        self.solid = np.zeros((4, 1, 1), dtype=bool)
+
+    def simulate(self, layer, coupling, density, *, compile_flux=False, jet_momentum=None, max_step_s=.05):
+        def diagnose(mass, cold):
+            return None, np.full_like(mass, 100.), np.full_like(mass, density)
+
+        impulse = (jet_momentum,) if jet_momentum is not None else ()
+        return run_plume(
+            self.grid, self.wind, self.solid, [((0, 0, layer), self.history, 30., *impulse)],
+            diagnose=diagnose, ambient_density_kg_m3=1.2, ambient_temperature_k=290.,
+            coupling=coupling, duration_s=2., output_interval_s=1., max_step_s=max_step_s, compile_flux=compile_flux,
+        )
+
+    def test_ground_heat_only_removes_cold_content(self):
+        passive = self.simulate(0, PlumeCoupling(), density=1.2)
+        heated = self.simulate(0, PlumeCoupling(ground_heat_w_m2_k=20.), density=1.2)
+        np.testing.assert_array_equal(passive.means[..., 0], heated.means[..., 0])
+        self.assertGreater(heated.ground_heat_j, 0.)
+        self.assertAlmostEqual(heated.emitted[0], heated.retained[0], places=12)
+        self.assertAlmostEqual(heated.emitted[1] - heated.retained[1], heated.ground_heat_j, places=8)
+        self.assertTrue((heated.exited == 0.).all())
+
+    def test_centered_source_partly_advects_in_the_first_step(self):
+        grid = CartesianGrid((3, 1, 1), (1., 1., 1.))
+        wind = FaceWind(np.full((1, 1, 4), .5), np.zeros((1, 2, 3)), np.zeros((2, 1, 3)))
+        solid = np.zeros(grid.cells[::-1], dtype=bool)
+        history = ReleaseHistory((0., 1.), (1.,))
+        for compiled in (False, True):
+            with self.subTest(compiled=compiled):
+                output = run_plume(grid, wind, solid, [((0, 0, 0), history, 290.)], diagnose=None,
+                                   ambient_density_kg_m3=1.2, ambient_temperature_k=290.,
+                                   coupling=PlumeCoupling(), duration_s=1., output_interval_s=1.,
+                                   max_step_s=1., compile_flux=compiled, center_source_in_step=True)
+                np.testing.assert_array_equal(output.means[0, 0, 0, :, 0], [.375, .125, 0.])
+                np.testing.assert_array_equal(output.retained + output.exited, output.emitted)
+
+    def test_signed_slip_conserves_mass_and_respects_closed_faces(self):
+        settings = PlumeCoupling(buoyancy_length_m=.75)
+        lighter = self.simulate(1, settings, density=.8)
+        heavier = self.simulate(1, settings, density=1.4)
+        self.assertGreater(lighter.max_rise_m_s, 0.)
+        self.assertLess(heavier.max_sink_m_s, 0.)
+        self.assertTrue(np.any(lighter.means[-1, 2:, 0, 0, 0] > 0.))
+        self.assertGreater(heavier.means[-1, 0, 0, 0, 0], 0.)
+        for run in (lighter, heavier):
+            np.testing.assert_allclose(run.retained, run.emitted, rtol=1e-13, atol=0.)
+            np.testing.assert_array_equal(run.exited, 0.)
+
+        self.solid[2, 0, 0] = True
+        blocked = self.simulate(1, settings, density=.8)
+        self.assertTrue(np.isnan(blocked.means[:, 2, 0, 0, 0]).all())
+        np.testing.assert_array_equal(blocked.means[:, 3, 0, 0, 0], 0.)
+        np.testing.assert_allclose(blocked.retained, blocked.emitted, rtol=1e-13, atol=0.)
+
+    def test_compiled_terminal_drift_matches_numpy_at_both_faces(self):
+        from gasdispersion3d.fast_flux import terminal_vertical_exchange
+
+        rng = np.random.default_rng(23)
+        solid = rng.random((8, 5, 6)) < .2
+        slip = rng.uniform(-2., 2., solid.shape)
+        state = rng.random((*solid.shape, 2))
+        state[solid] = 0.
+        expected = _drift(state, slip, solid, .15)
+        actual = terminal_vertical_exchange(state, slip, solid, .15)
+        np.testing.assert_array_equal(actual, expected)
+        np.testing.assert_allclose(actual.sum(axis=(0, 1, 2)), state.sum(axis=(0, 1, 2)), rtol=1e-14)
+
+    def test_transient_drag_converges_to_constant_acceleration_solution(self):
+        length_m = .75
+        gravity = np.array([2., -2.])
+        target = np.sign(gravity) * np.sqrt(np.abs(gravity) * length_m) * np.tanh(2 * np.sqrt(np.abs(gravity) / length_m))
+        errors = []
+        for steps in (20, 40, 80):
+            dt = 2. / steps
+            velocity = np.zeros(2)
+            cumulative_drag = np.zeros(2)
+            for _ in range(steps):
+                velocity, drag = _implicit_drag_step(velocity, gravity, length_m, dt)
+                cumulative_drag += drag
+            np.testing.assert_allclose(velocity + cumulative_drag, 2 * gravity, atol=1e-14)
+            errors.append(float(np.max(np.abs(target - velocity))))
+        self.assertLess(errors[-1], errors[0] / 3)
+
+    def test_transient_slip_and_jet_use_separate_impulse_ledgers(self):
+        settings = PlumeCoupling(buoyancy_length_m=.75, buoyancy_model="transient", momentum_decay_s=.5)
+        states = [self.simulate(1, settings, density=.8, compile_flux=compiled, jet_momentum=[0., 0., .3])
+                  for compiled in (False, True)]
+        terminal = self.simulate(1, PlumeCoupling(buoyancy_length_m=.75), density=.8)
+        for state in states:
+            self.assertGreater(state.vertical_impulse.drag_ns, 0.)
+            self.assertAlmostEqual(state.vertical_impulse.balance_error_ns, 0., places=12)
+            np.testing.assert_allclose(state.emitted[2:5] - state.retained[2:5] - state.exited[2:5],
+                                       state.damped_momentum_ns, atol=1e-14)
+            np.testing.assert_allclose(state.retained[:2], state.emitted[:2], rtol=1e-13)
+            self.assertLess(state.max_rise_m_s, terminal.max_rise_m_s)
+        np.testing.assert_allclose(states[0].means, states[1].means, rtol=1e-7, atol=1e-9)
+
+    def test_time_averaged_jet_drift_agrees_across_backends_and_retains_its_ledger(self):
+        settings = PlumeCoupling(momentum_decay_s=.5, time_average_momentum_drift=True)
+        states = [self.simulate(1, settings, density=1.2, compile_flux=compiled, jet_momentum=[0., 0., 1.],
+                                max_step_s=.25) for compiled in (False, True)]
+        baseline = self.simulate(1, PlumeCoupling(momentum_decay_s=.5), density=1.2,
+                                 jet_momentum=[0., 0., 1.], max_step_s=.25)
+        for state in states:
+            np.testing.assert_allclose(state.emitted[2:5] - state.retained[2:5] - state.exited[2:5],
+                                       state.damped_momentum_ns, atol=1e-14)
+            np.testing.assert_allclose(state.emitted[:2], state.retained[:2], rtol=1e-13)
+            self.assertLess(state.means[0, -1, 0, 0, 0], baseline.means[0, -1, 0, 0, 0])
+        np.testing.assert_allclose(states[0].means, states[1].means, rtol=1e-7, atol=1e-9)
+
+    def test_time_averaged_drift_weight_scales_the_full_velocity(self):
+        from gasdispersion3d.fast_flux import momentum_velocity, momentum_velocity_parallel
+
+        state = np.zeros((2, 1, 1, 5))
+        state[0, 0, 0, 2:5] = [3., 4., 0.]
+        state[1, 0, 0, 2:5] = [1., 0., 0.]
+        full, max_full, active_full = momentum_velocity(state, air_kg=1., cap=2.)
+        weight = -np.expm1(-1.)
+        np.testing.assert_allclose(full[:, 0, 0, 0], [1.2, 1.6, 0.])
+        for velocity, peak, active in (momentum_velocity(state, 1., 2., weight),
+                                       momentum_velocity_parallel(state, 1., 2., 2, weight)):
+            np.testing.assert_allclose(velocity, weight * full, rtol=1e-15)
+            self.assertAlmostEqual(peak, weight * max_full)
+            np.testing.assert_array_equal(active, active_full)
+
+    def test_mixture_momentum_uses_cell_weight_and_accounts_for_limit(self):
+        stored = np.array([5., 0., .1, 0.])
+        before = stored.sum()
+        slip, drive, drag, limited = _mixture_momentum_step(
+            stored, np.array([True, True, False, True]), np.array([.8, 1.4, np.nan]),
+            np.array([True, True, False]), 1.2, .5, .75, .05, .5,
+        )
+        self.assertAlmostEqual(drive, GRAVITY * ((1.2 - .8) + (1.2 - 1.4)) * .5 * .05)
+        self.assertGreater(limited, 0.)
+        self.assertAlmostEqual(stored.sum(), before + drive - drag - limited)
+        self.assertEqual(slip[0], .5)
+        self.assertLess(slip[1], 0.)
+        self.assertGreater(slip[2], 0.)
+        self.assertEqual(slip[3], 0.)
+
+    def test_mixture_buoyancy_does_not_transport_through_solid(self):
+        self.solid[2, 0, 0] = True
+        settings = PlumeCoupling(buoyancy_length_m=.75, buoyancy_model="mixture_inertia")
+        result = self.simulate(1, settings, density=.8)
+        self.assertGreater(result.vertical_impulse.buoyancy_ns, 0.)
+        self.assertAlmostEqual(result.vertical_impulse.balance_error_ns, 0., places=12)
+        self.assertAlmostEqual(float(result.retained[0]), float(result.emitted[0]))
+        np.testing.assert_array_equal(result.means[:, 3, 0, 0, 0], 0.)
+
+    def test_parallel_face_loops_preserve_transport_and_closed_faces(self):
+        from gasdispersion3d.fast_flux import internal_exchange, internal_exchange_parallel
+
+        rng = np.random.default_rng(731)
+        grid = CartesianGrid((17, 11, 7), (1., .75, .5))
+        nz, ny, nx = grid.cells[::-1]
+        wind = FaceWind(rng.normal(size=(nz, ny, nx + 1)), rng.normal(size=(nz, ny + 1, nx)),
+                        rng.normal(size=(nz + 1, ny, nx)))
+        solid = rng.random((nz, ny, nx)) < .1
+        for velocities, axis in zip((wind.u, wind.v, wind.w), (2, 1, 0), strict=True):
+            faces = np.moveaxis(velocities, axis, 0)
+            blocked = np.moveaxis(solid, axis, 0)
+            faces[0][blocked[0]] = 0.
+            faces[-1][blocked[-1]] = 0.
+            faces[1:-1][blocked[:-1] | blocked[1:]] = 0.
+        state = rng.normal(size=(*solid.shape, 6))
+        state[solid] = 0.
+        serial, _ = face_transport_operator(grid, wind, solid, None, compile_flux=True)
+        parallel, _ = face_transport_operator(grid, wind, solid, None, compile_flux=True,
+                                              parallel_flux=True)
+        expected, loss = serial(state, .025)
+        actual, parallel_loss = parallel(state, .025)
+        np.testing.assert_array_equal(actual, expected)
+        np.testing.assert_allclose(parallel_loss, loss, atol=1e-13, rtol=1e-13)
+        np.testing.assert_array_equal(actual[solid], 0.)
+        speed = rng.normal(size=solid.shape)
+        for axis in range(3):
+            with self.subTest(axis=axis):
+                expected = internal_exchange(state, speed, solid, .025, axis)
+                actual = internal_exchange_parallel(state, speed, solid, .025, axis, band_count=3)
+                np.testing.assert_array_equal(actual, expected)
+
+    def test_parallel_damping_and_averaging_keep_the_same_cell_updates(self):
+        from gasdispersion3d.fast_flux import damp_and_accumulate, damp_and_accumulate_parallel
+
+        rng = np.random.default_rng(508)
+        before = rng.normal(size=(7, 11, 17, 6))
+        original = rng.normal(size=before.shape)
+        serial, parallel = original.copy(), original.copy()
+        serial_mean = np.zeros(before.shape[:-1] + (2,))
+        parallel_mean = serial_mean.copy()
+        serial_loss = damp_and_accumulate(serial_mean, before, serial, .025, .08)
+        parallel_loss = damp_and_accumulate_parallel(parallel_mean, before, parallel, .025, .08)
+        np.testing.assert_array_equal(parallel, serial)
+        np.testing.assert_array_equal(parallel_mean, serial_mean)
+        np.testing.assert_allclose(parallel_loss, serial_loss, rtol=1e-13, atol=1e-13)
+
+    def test_inactive_source_clock_can_be_omitted(self):
+        source = ((0, 0, 1), self.history, 30.)
+        inactive = ((0, 0, 1), ReleaseHistory((0., .039, .11, .713), (0., 0., 0.)), 30.)
+        settings = dict(diagnose=lambda mass, cold: (None, cold, mass),
+                        ambient_density_kg_m3=1.2, ambient_temperature_k=290.,
+                        coupling=PlumeCoupling(), duration_s=2., output_interval_s=1., max_step_s=.05)
+        expected = run_plume(self.grid, self.wind, self.solid, [source], **settings)
+        actual = run_plume(self.grid, self.wind, self.solid, [inactive, source],
+                           omit_inactive_source_edges=True, **settings)
+        np.testing.assert_array_equal(actual.means, expected.means)
+        np.testing.assert_array_equal(actual.emitted, expected.emitted)
+
+    def test_opposing_face_outflows_share_one_speed_bound(self):
+        from gasdispersion3d.fast_flux import internal_exchange
+
+        state = np.array([0., 1., 0.]).reshape(3, 1, 1, 1)
+        speed = np.array([-2., .25, 2.]).reshape(3, 1, 1)
+        solid = np.zeros(speed.shape, dtype=bool)
+        updated = internal_exchange(state, speed, solid, .5, 0)
+        np.testing.assert_array_equal(updated.ravel(), [.4375, 0., .5625])
+
+
+if __name__ == "__main__":
+    unittest.main()

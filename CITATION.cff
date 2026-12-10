@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use GasDispersion3D, cite the source revision used for your results."
+title: "GasDispersion3D"
+type: software
+authors:
+  - given-names: Ugwiyeon
+    family-names: Lee
+    alias: lyullee
+version: "0.1.0a1"
+repository-code: "https://github.com/lyullee/GasDispersion3D"
+license: MIT
+keywords:
+  - gas dispersion
+  - liquid hydrogen
+  - finite volume
+  - digital twin

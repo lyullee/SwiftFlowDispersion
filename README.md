@@ -1,0 +1,142 @@
+# GasDispersion3D
+
+**Fast 3D gas dispersion modeling around buildings, barriers, and industrial equipment**
+
+GasDispersion3D calculates time-resolved hydrogen concentration on a Cartesian grid. The Python engine combines obstacle-aware diagnostic winds, conservative finite-volume transport, and optional cryogenic source physics. It can report concentrations at receptors or export a gridded field for a digital twin. The current research alpha focuses on hydrogen and liquid hydrogen (LH₂) scenarios.
+
+[Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/GasDispersion3D/issues)
+
+[![Animated comparison of six synthetic LH₂ dispersion scenarios](docs/media/dispersion-preview.gif)](docs/media/overview.mp4)
+
+[Full-resolution comparison video](docs/media/overview.mp4) · [Low-side video](docs/media/overview-side.mp4) · [Still image](docs/media/overview.png) · [Low-side still image](docs/media/overview-side.png)
+
+Each panel shows a different synthetic layout under the same release and wind. Read the colored surfaces as hydrogen concentration levels. The red surface is the 4 vol% contour. The volume displayed on each panel counts grid cells whose one-second mean concentration meets or exceeds that level.
+
+- [Install and check the command](#install-and-check-the-command)
+- [Run the synthetic LH₂ example](#run-the-synthetic-lh2-example)
+- [Reproduce the six 3D examples](#reproduce-the-six-3d-examples)
+- [Run your own case](#run-your-own-case)
+- [Read the outputs](#read-the-outputs)
+- [Use the Python API](#use-the-python-api)
+- [Validation and model scope](#validation-and-model-scope)
+- [License and citation](#license-and-citation)
+
+## Install and check the command
+
+Clone this repository and create a virtual environment with Python 3.11 or later.
+
+~~~shell
+git clone https://github.com/lyullee/GasDispersion3D.git
+cd GasDispersion3D
+python -m venv .venv
+~~~
+
+**Windows PowerShell**
+
+~~~powershell
+.\.venv\Scripts\Activate.ps1
+~~~
+
+**macOS or Linux**
+
+~~~bash
+source .venv/bin/activate
+~~~
+
+Install the engine from the clone. The smoke case runs without an input file and writes a passive scalar test field.
+
+~~~shell
+python -m pip install -e ".[cryogenic,fast]"
+gasdispersion3d --help
+gasdispersion3d smoke.npz
+~~~
+
+| Extra | What it enables |
+| --- | --- |
+| `cryogenic` | CoolProp properties for cryogenic feed and pool cases |
+| `fast` | Numba kernels for compiled transport, equilibrium and related paths |
+| `visual` | PyVista, Pillow and FFmpeg support for the example renderer |
+| `test` | Pytest for local development |
+
+The first compiled run can spend time building Numba kernels. If the command is unavailable in your shell, use `python -m gasdispersion3d` with the same Python environment.
+
+## Run the synthetic LH₂ example
+
+~~~shell
+gasdispersion3d lh2-field.npz --case examples/synthetic_hydrogen.json --exchange-dir lh2-exchange --profile
+python examples/read_dt_exchange.py lh2-exchange
+~~~
+
+The [example input](examples/synthetic_hydrogen.json) places a rectangular obstacle downwind of an LH₂ source. It runs for 14 simulated seconds with one-second field outputs. The optional exchange directory provides a manifest and binary arrays for an independent consumer. Use a new output file and a new exchange directory for each run.
+
+## Reproduce the six 3D examples
+
+~~~shell
+python -m pip install -e ".[cryogenic,fast,visual]"
+gasdispersion3d-batch examples/obstacles/cases.json demo-fields --workers 5 --profile
+python examples/obstacles/render_demo.py examples/obstacles --fields demo-fields --output demo-media
+python examples/obstacles/render_demo.py examples/obstacles --fields demo-fields --output demo-media --side-video
+~~~
+
+The batch runs a single barrier, offset double barriers, a standalone building, a service corridor, a three-sided yard, and staggered equipment blocks. All six examples use a 64 × 48 × 36 grid, cells of 1 × 1 × 0.75 m, a 4 m/s westerly reference wind at 10 m, and a 0.35 kg/s downward release lasting 16 s. Each example simulates 30 s. The renderer plays those 30 s in about ten seconds. PyVista uses an off-screen VTK backend and requires a compatible graphics runtime.
+
+`demo-media/` receives comparison PNGs and MP4s, and each case gets its own images and clips. `--workers 5` runs up to five independent cases concurrently. Set the value to one to run them sequentially. The batch expects a new destination, and the side-video command adds the lower view to the same rendered output. Both sets of videos use the same fields.
+
+## Run your own case
+
+Copy [the small example](examples/synthetic_hydrogen.json) and edit the JSON. Grid indices in code are zero-based. Physical positions are in metres from the local grid origin.
+
+| Input fields | Meaning |
+| --- | --- |
+| `cells`, `spacing_m` | Count and cell size in x, y, z order |
+| `boxes` | Rectangular obstacles as `[x_min, y_min, x_width, y_width, height]` |
+| `wind` | Reference speed, meteorological direction the wind comes from, reference height, roughness and optional periods or wake settings |
+| `ambient` | Pressure in Pa, temperature in K, and optional relative humidity as a fraction |
+| `source` | Release position, time edges, one mass flow per interval, and the cryogenic or prescribed-vapor settings |
+| `pool`, `plume_coupling` | Pool geometry and heat transfer, and optional plume heat, buoyancy and momentum feedback |
+| `duration_s`, `output_interval_s`, `max_step_s` | Run span, reported averaging window, and internal time step ceiling |
+| `receptors` | Named sample boxes and optional point probes and sensor response |
+| `output_mode` | `field` for gridded output or `receptors` for compact receptor output |
+
+Keep the source and receptor supports in the fluid domain. See the [model and file guide](docs/USER_GUIDE.md) for the source conventions, time axis, and result units.
+
+~~~shell
+gasdispersion3d custom-field.npz --case custom-case.json --profile
+~~~
+
+## Read the outputs
+
+| Output | Contents |
+| --- | --- |
+| `h2_volpct_from_mean` in a field NPZ | Hydrogen concentration diagnosed from mean transported state, in vol%, in time, z, y, x order |
+| `time_bounds_s` | Start and end of each averaging window |
+| `x`, `y`, `z`, `solid` | Cell-center coordinates and solid mask |
+| `volume_above_4volpct_m3` | Volume of cells at or above 4 vol% per window |
+| `summary.json` in a batch case folder | Release accounting, diagnostics and optional phase timings |
+| Exchange directory | Manifest, binary arrays and diagnostics for an independent reader |
+
+The figures use spatial interpolation between cell centers and display interpolation between adjacent saved frames. Read exceedance volumes from the computed grid and use the output window when comparing detection times with observations.
+
+## Use the Python API
+
+~~~python
+import json
+from pathlib import Path
+
+from gasdispersion3d.scenario import run_hydrogen_case
+
+case_path = Path("examples/synthetic_hydrogen.json")
+case = json.loads(case_path.read_text(encoding="utf-8"))
+summary = run_hydrogen_case(case, Path("api-demo.npz"), profile=True)
+print(summary["peak_volume_above_4volpct_m3"])
+~~~
+
+Use `gasdispersion3d.batch.run_batch` for independent cases and `gasdispersion3d.exchange.export_diagnostic` for digital-twin files.
+
+## Validation and model scope
+
+The [validation notes](docs/VALIDATION.md) summarize results for public LH₂ reference experiments, synthetic geometry checks, and current limits. The figures in this repository are produced from synthetic inputs. Applications involving live alarms require validation against the intended site, operating conditions, and sensor response.
+
+## License and citation
+
+GasDispersion3D is distributed under the [MIT License](LICENSE). Cite the revision used in your calculations with [CITATION.cff](CITATION.cff). [PlumeSwift](https://github.com/lyullee/plumeswift) and [QES](https://github.com/UtahEFD/QES-Public) are separate historical or comparison projects with their own licenses.

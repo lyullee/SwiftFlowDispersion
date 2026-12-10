@@ -1,0 +1,6 @@
+include CITATION.cff
+recursive-include docs *.md
+recursive-include examples *.json *.py
+recursive-include tests test_*.py
+prune docs/media
+global-exclude __pycache__ *.py[cod] *.nb[ci]

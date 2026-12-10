@@ -1,0 +1,96 @@
+{
+  "cells": [
+    64,
+    48,
+    36
+  ],
+  "spacing_m": [
+    1.0,
+    1.0,
+    0.75
+  ],
+  "boxes": [
+    [
+      25,
+      15,
+      20,
+      2,
+      4.5
+    ],
+    [
+      25,
+      31,
+      20,
+      2,
+      4.5
+    ],
+    [
+      44,
+      17,
+      2,
+      14,
+      4.5
+    ]
+  ],
+  "ambient": {
+    "pressure_pa": 101325.0,
+    "temperature_k": 293.15,
+    "relative_humidity": 0.5
+  },
+  "wind": {
+    "speed_m_s": 4.0,
+    "from_deg": 270.0,
+    "reference_height_m": 10.0,
+    "roughness_m": 0.02,
+    "wake_model": "separated"
+  },
+  "source": {
+    "pressure_pa": 326325,
+    "temperature_k": 22.0,
+    "times_s": [
+      0.0,
+      16.0
+    ],
+    "rates_kg_s": [
+      0.35
+    ],
+    "vapor_xyz_m": [
+      17.0,
+      24.0,
+      0.55
+    ],
+    "jet": {
+      "direction_xyz": [
+        0,
+        0,
+        -1
+      ],
+      "path_limit_m": 0.75,
+      "exit_speed_m_s": 30.895580211482823,
+      "entrainment_coefficient": 0.07,
+      "evaporate_liquid": true
+    }
+  },
+  "pool": {
+    "area_m2": 0.7853981633974483,
+    "effusivity": 1000,
+    "ground_temperature_k": 293.15,
+    "capture_fraction": 1.0,
+    "vapor_xyz_m": [
+      17.0,
+      24.0,
+      0.0
+    ]
+  },
+  "duration_s": 30,
+  "output_interval_s": 1.0,
+  "max_step_s": 0.2,
+  "neutral_mixing": true,
+  "compile_flux": true,
+  "feedback_lookup": true,
+  "plume_coupling": {
+    "ground_heat_w_m2_k": 20.0,
+    "ground_temperature_k": 293.15,
+    "buoyancy_length_m": 0.75
+  }
+}

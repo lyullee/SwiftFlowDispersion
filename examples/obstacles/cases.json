@@ -1,0 +1,26 @@
+[
+  {
+    "id": "01-wall",
+    "input": "inputs/01-wall.json"
+  },
+  {
+    "id": "02-baffles",
+    "input": "inputs/02-baffles.json"
+  },
+  {
+    "id": "03-building",
+    "input": "inputs/03-building.json"
+  },
+  {
+    "id": "04-corridor",
+    "input": "inputs/04-corridor.json"
+  },
+  {
+    "id": "05-yard",
+    "input": "inputs/05-yard.json"
+  },
+  {
+    "id": "06-equipment",
+    "input": "inputs/06-equipment.json"
+  }
+]
