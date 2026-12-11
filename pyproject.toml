@@ -3,8 +3,8 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gasdispersion3d"
-version = "0.1.0a1"
+name = "swiftflow-dispersion"
+version = "0.1.0a3"
 description = "Fast 3D gas dispersion around buildings, barriers, and industrial equipment"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -20,19 +20,19 @@ visual = ["pyvista", "Pillow", "imageio[ffmpeg]"]
 test = ["pytest>=8"]
 
 [project.scripts]
-gasdispersion3d = "gasdispersion3d.__main__:main"
-gasdispersion3d-batch = "gasdispersion3d.batch:main"
-gasdispersion3d-demo = "gasdispersion3d.demo:main"
+swiftflow-dispersion = "swiftflow_dispersion.__main__:main"
+swiftflow-dispersion-batch = "swiftflow_dispersion.batch:main"
+swiftflow-dispersion-demo = "swiftflow_dispersion.demo:main"
 
 [project.urls]
-Repository = "https://github.com/lyullee/GasDispersion3D"
-Issues = "https://github.com/lyullee/GasDispersion3D/issues"
-Archive = "https://doi.org/10.5281/zenodo.25074365"
+Repository = "https://github.com/lyullee/SwiftFlowDispersion"
+Issues = "https://github.com/lyullee/SwiftFlowDispersion/issues"
+Archive = "https://doi.org/10.5281/zenodo.25074645"
 
 [tool.setuptools.packages.find]
 namespaces = false
 where = ["src"]
-include = ["gasdispersion3d"]
+include = ["swiftflow_dispersion"]
 
 [tool.setuptools.package-data]
-gasdispersion3d = ["demo_data/*.json", "demo_data/obstacles/*.json", "demo_data/obstacles/inputs/*.json"]
+swiftflow_dispersion = ["demo_data/*.json", "demo_data/obstacles/*.json", "demo_data/obstacles/inputs/*.json"]

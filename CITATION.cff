@@ -6,8 +6,8 @@ authors:
   - given-names: Ugwiyeon
     family-names: Lee
     alias: lyullee
-version: "0.1.0a2"
-doi: "10.5281/zenodo.25074579"
+version: "0.1.0a3"
+doi: "10.5281/zenodo.25074645"
 repository-code: "https://github.com/lyullee/SwiftFlowDispersion"
 license: MIT
 keywords:

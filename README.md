@@ -4,7 +4,7 @@
 
 SwiftFlow Dispersion calculates time-resolved hydrogen concentration on a Cartesian grid. The Python engine combines obstacle-aware diagnostic winds, conservative finite-volume transport, and optional cryogenic source physics. It can report concentrations at receptors or export a gridded field for a digital twin. The current research alpha focuses on hydrogen and liquid hydrogen (LH₂) scenarios. The first source archive used the name GasDispersion3D. See the [original version](https://doi.org/10.5281/zenodo.25074365) for historical citations.
 
-[PyPI](https://pypi.org/project/swiftflow-dispersion/0.1.0a2/) · [Zenodo archive](https://doi.org/10.5281/zenodo.25074579) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/SwiftFlowDispersion/issues)
+[PyPI](https://pypi.org/project/swiftflow-dispersion/0.1.0a3/) · [Zenodo archive](https://doi.org/10.5281/zenodo.25074645) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/SwiftFlowDispersion/issues)
 
 [![Animated comparison of six synthetic LH₂ dispersion scenarios](docs/media/dispersion-preview.gif)](docs/media/overview.mp4)
 
@@ -44,7 +44,7 @@ source .venv/bin/activate
 Install the alpha release and its example dependencies from PyPI. The smoke case runs without an input file and writes a passive scalar test field.
 
 ~~~shell
-python -m pip install "swiftflow-dispersion[cryogenic,fast,visual]==0.1.0a2"
+python -m pip install "swiftflow-dispersion[cryogenic,fast,visual]==0.1.0a3"
 swiftflow-dispersion --help
 swiftflow-dispersion smoke.npz
 ~~~
