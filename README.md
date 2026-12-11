@@ -83,6 +83,8 @@ The batch runs a single barrier, offset double barriers, a standalone building, 
 
 `--workers 5` runs up to five independent cases concurrently. Set it to one to run cases sequentially. Both views use the same computed fields. For development, clone the repository and run `python -m pip install -e ".[cryogenic,fast,visual,test]"`.
 
+Version 0.1.0a3 was verified from the public PyPI wheel in a clean Windows x64 environment with Python 3.12. The basic LH₂ example produced 14 one-second fields and a peak volume of 34.5 m³ at or above 4 vol%. The six obstacle cases reproduced all [reference peak volumes](examples/obstacles/case-metrics.json) and generated 14 playable MP4s and 14 PNGs. [Publishing run](https://github.com/lyullee/SwiftFlowDispersion/actions/runs/48681321345)
+
 ## Run your own case
 
 Copy [the small example](examples/synthetic_hydrogen.json) and edit the JSON. Grid indices in code are zero-based. Physical positions are in metres from the local grid origin.
