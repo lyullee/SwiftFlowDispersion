@@ -3,6 +3,44 @@
 import numpy as np
 from numba import njit, prange
 
+from .moisture import CP_AIR, CP_H2, M_AIR, M_H2, R
+
+
+@njit(cache=True, nogil=True, error_model="numpy")
+def dry_equilibrium(mass, cold, ambient, pressure_pa, lower, upper):
+    """Evaluate the dry enthalpy inversion one cell at a time."""
+    result = np.empty((3, mass.size))
+    pressure_over_r = pressure_pa / R
+    air_capacity = CP_AIR * M_AIR
+    b = air_capacity * pressure_over_r
+    for cell in range(mass.size):
+        concentration = mass[cell]
+        moles_h2 = concentration / M_H2
+        capacity_h2 = CP_H2 * concentration
+        lower_capacity = capacity_h2 + air_capacity * np.maximum(0., pressure_over_r / lower - moles_h2)
+        upper_capacity = capacity_h2 + air_capacity * np.maximum(0., pressure_over_r / upper - moles_h2)
+        energy = np.minimum(np.maximum(cold[cell], (ambient - upper) * upper_capacity),
+                            (ambient - lower) * lower_capacity)
+        cooling = energy / capacity_h2 if capacity_h2 > 0. else 0.
+        temperature = np.minimum(np.maximum(ambient - cooling, lower), upper)
+        has_air = ((concentration > 0. or (concentration == 0. and energy > 0.))
+                   and moles_h2 * temperature < pressure_over_r)
+        if has_air:
+            a = capacity_h2 - air_capacity * moles_h2
+            q = energy + b - a * ambient
+            discriminant = np.maximum(0., q * q + 4 * a * b * ambient)
+            mixed = (2 * b * ambient) / (q + np.sqrt(discriminant))
+            temperature = np.minimum(np.maximum(mixed, lower), upper)
+        total = pressure_over_r / temperature
+        fraction = moles_h2 / total
+        if fraction > 1 + 1e-8 or concentration < 0. or not np.isfinite(temperature):
+            result[:, cell] = np.nan
+        else:
+            result[0, cell] = 100 * np.minimum(fraction, 1.)
+            result[1, cell] = temperature
+            result[2, cell] = concentration + M_AIR * (total - moles_h2)
+    return result
+
 
 @njit(inline="always")
 def _interpolate_feedback_cells(mass, cold, ambient_k, cp_hydrogen, masses, temperatures, tables,
@@ -435,7 +473,7 @@ def collect_feedback(state, solid, volume, cutoff, indices, samples, limit):
 
 
 @njit(cache=True, nogil=True)
-def apply_feedback(state, indices, temperature, density, slip, ambient_density, ground_cells,
+def apply_feedback(state, indices, temperature, density, slip, ambient_density, ground_heat_cells,
                    ground_target, heat_scale, cp_h2, gravity, length, dt, slip_channel, transient):
     """Update ground heat and vertical slip in one traversal of occupied cells."""
     heat = drive = drag_total = rise = sink = 0.
@@ -444,7 +482,7 @@ def apply_feedback(state, indices, temperature, density, slip, ambient_density, 
         cell = indices[pos]
         valid = np.isfinite(temperature[pos]) and np.isfinite(density[pos])
         invalid += not valid
-        if heat_scale and cell < ground_cells and valid:
+        if heat_scale and cell < ground_heat_cells.size and ground_heat_cells[cell] and valid:
             delta = max(ground_target - temperature[pos], 0.)
             q = min(heat_scale * delta, cp_h2 * state[cell, 0] * delta, state[cell, 1])
             state[cell, 1] -= q

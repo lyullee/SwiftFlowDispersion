@@ -1,0 +1,1346 @@
+[
+  {
+    "id": "w015_u05_gap_q3246",
+    "wind_from_deg": 15,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w015_u05_gap_q6492",
+    "wind_from_deg": 15,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w015_u05_end_q3246",
+    "wind_from_deg": 15,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w015_u05_end_q6492",
+    "wind_from_deg": 15,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w015_u10_gap_q3246",
+    "wind_from_deg": 15,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w015_u10_gap_q6492",
+    "wind_from_deg": 15,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w015_u10_end_q3246",
+    "wind_from_deg": 15,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w015_u10_end_q6492",
+    "wind_from_deg": 15,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w015_u15_gap_q3246",
+    "wind_from_deg": 15,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w015_u15_gap_q6492",
+    "wind_from_deg": 15,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w015_u15_end_q3246",
+    "wind_from_deg": 15,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w015_u15_end_q6492",
+    "wind_from_deg": 15,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w045_u05_gap_q3246",
+    "wind_from_deg": 45,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w045_u05_gap_q6492",
+    "wind_from_deg": 45,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w045_u05_end_q3246",
+    "wind_from_deg": 45,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w045_u05_end_q6492",
+    "wind_from_deg": 45,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w045_u10_gap_q3246",
+    "wind_from_deg": 45,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w045_u10_gap_q6492",
+    "wind_from_deg": 45,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w045_u10_end_q3246",
+    "wind_from_deg": 45,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w045_u10_end_q6492",
+    "wind_from_deg": 45,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w045_u15_gap_q3246",
+    "wind_from_deg": 45,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w045_u15_gap_q6492",
+    "wind_from_deg": 45,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w045_u15_end_q3246",
+    "wind_from_deg": 45,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w045_u15_end_q6492",
+    "wind_from_deg": 45,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w070_u05_gap_q3246",
+    "wind_from_deg": 70,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w070_u05_gap_q6492",
+    "wind_from_deg": 70,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w070_u05_end_q3246",
+    "wind_from_deg": 70,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w070_u05_end_q6492",
+    "wind_from_deg": 70,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w070_u10_gap_q3246",
+    "wind_from_deg": 70,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w070_u10_gap_q6492",
+    "wind_from_deg": 70,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w070_u10_end_q3246",
+    "wind_from_deg": 70,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w070_u10_end_q6492",
+    "wind_from_deg": 70,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w070_u15_gap_q3246",
+    "wind_from_deg": 70,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w070_u15_gap_q6492",
+    "wind_from_deg": 70,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w070_u15_end_q3246",
+    "wind_from_deg": 70,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w070_u15_end_q6492",
+    "wind_from_deg": 70,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w100_u05_gap_q3246",
+    "wind_from_deg": 100,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w100_u05_gap_q6492",
+    "wind_from_deg": 100,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w100_u05_end_q3246",
+    "wind_from_deg": 100,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w100_u05_end_q6492",
+    "wind_from_deg": 100,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w100_u10_gap_q3246",
+    "wind_from_deg": 100,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w100_u10_gap_q6492",
+    "wind_from_deg": 100,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w100_u10_end_q3246",
+    "wind_from_deg": 100,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w100_u10_end_q6492",
+    "wind_from_deg": 100,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w100_u15_gap_q3246",
+    "wind_from_deg": 100,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w100_u15_gap_q6492",
+    "wind_from_deg": 100,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w100_u15_end_q3246",
+    "wind_from_deg": 100,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w100_u15_end_q6492",
+    "wind_from_deg": 100,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w135_u05_gap_q3246",
+    "wind_from_deg": 135,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w135_u05_gap_q6492",
+    "wind_from_deg": 135,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w135_u05_end_q3246",
+    "wind_from_deg": 135,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w135_u05_end_q6492",
+    "wind_from_deg": 135,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w135_u10_gap_q3246",
+    "wind_from_deg": 135,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w135_u10_gap_q6492",
+    "wind_from_deg": 135,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w135_u10_end_q3246",
+    "wind_from_deg": 135,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w135_u10_end_q6492",
+    "wind_from_deg": 135,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w135_u15_gap_q3246",
+    "wind_from_deg": 135,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w135_u15_gap_q6492",
+    "wind_from_deg": 135,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w135_u15_end_q3246",
+    "wind_from_deg": 135,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w135_u15_end_q6492",
+    "wind_from_deg": 135,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w180_u05_gap_q3246",
+    "wind_from_deg": 180,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w180_u05_gap_q6492",
+    "wind_from_deg": 180,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w180_u05_end_q3246",
+    "wind_from_deg": 180,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w180_u05_end_q6492",
+    "wind_from_deg": 180,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w180_u10_gap_q3246",
+    "wind_from_deg": 180,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w180_u10_gap_q6492",
+    "wind_from_deg": 180,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w180_u10_end_q3246",
+    "wind_from_deg": 180,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w180_u10_end_q6492",
+    "wind_from_deg": 180,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w180_u15_gap_q3246",
+    "wind_from_deg": 180,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w180_u15_gap_q6492",
+    "wind_from_deg": 180,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w180_u15_end_q3246",
+    "wind_from_deg": 180,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w180_u15_end_q6492",
+    "wind_from_deg": 180,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w225_u05_gap_q3246",
+    "wind_from_deg": 225,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w225_u05_gap_q6492",
+    "wind_from_deg": 225,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w225_u05_end_q3246",
+    "wind_from_deg": 225,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w225_u05_end_q6492",
+    "wind_from_deg": 225,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w225_u10_gap_q3246",
+    "wind_from_deg": 225,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w225_u10_gap_q6492",
+    "wind_from_deg": 225,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w225_u10_end_q3246",
+    "wind_from_deg": 225,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w225_u10_end_q6492",
+    "wind_from_deg": 225,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w225_u15_gap_q3246",
+    "wind_from_deg": 225,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w225_u15_gap_q6492",
+    "wind_from_deg": 225,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w225_u15_end_q3246",
+    "wind_from_deg": 225,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w225_u15_end_q6492",
+    "wind_from_deg": 225,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w270_u05_gap_q3246",
+    "wind_from_deg": 270,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w270_u05_gap_q6492",
+    "wind_from_deg": 270,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w270_u05_end_q3246",
+    "wind_from_deg": 270,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w270_u05_end_q6492",
+    "wind_from_deg": 270,
+    "wind_ref_m_s": 0.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w270_u10_gap_q3246",
+    "wind_from_deg": 270,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w270_u10_gap_q6492",
+    "wind_from_deg": 270,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w270_u10_end_q3246",
+    "wind_from_deg": 270,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w270_u10_end_q6492",
+    "wind_from_deg": 270,
+    "wind_ref_m_s": 1.0,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w270_u15_gap_q3246",
+    "wind_from_deg": 270,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w270_u15_gap_q6492",
+    "wind_from_deg": 270,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "position_id": "gap",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w270_u15_end_q3246",
+    "wind_from_deg": 270,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.03246,
+    "release_end_s": 45,
+    "run_end_s": 90
+  },
+  {
+    "id": "w270_u15_end_q6492",
+    "wind_from_deg": 270,
+    "wind_ref_m_s": 1.5,
+    "position": [
+      77.0,
+      39.0,
+      0.5
+    ],
+    "position_id": "end",
+    "rate_kg_s": 0.06492,
+    "release_end_s": 45,
+    "run_end_s": 90
+  }
+]

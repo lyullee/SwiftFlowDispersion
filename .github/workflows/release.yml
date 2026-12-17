@@ -36,7 +36,7 @@ jobs:
           python -m build
           python -m twine check --strict dist/*
           wheel="$(find dist -name '*.whl' -print -quit)"
-          python -m pip install "${wheel}[cryogenic,fast,test]"
+          python -m pip install "${wheel}[cryogenic,fast,geometry,test]"
           swiftflow-dispersion-demo "$RUNNER_TEMP/demo-inputs" --inputs-only
           swiftflow-dispersion "$RUNNER_TEMP/lh2.npz" --case "$RUNNER_TEMP/demo-inputs/examples/synthetic_hydrogen.json"
           python -m pytest -q

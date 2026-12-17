@@ -8,6 +8,7 @@ from swiftflow_dispersion import CartesianGrid, ReleaseHistory
 from swiftflow_dispersion.plume import (
     GRAVITY, PlumeCoupling, _drift, _implicit_drag_step, _mixture_momentum_step, run_plume,
 )
+from swiftflow_dispersion.plume_mixing import advance_developing_mixing, advance_vertical_enhancement
 from swiftflow_dispersion.transport import face_transport_operator
 from swiftflow_dispersion.wind import FaceWind
 
@@ -38,6 +39,187 @@ class PlumeFeedbackTests(unittest.TestCase):
         self.assertAlmostEqual(heated.emitted[0], heated.retained[0], places=12)
         self.assertAlmostEqual(heated.emitted[1] - heated.retained[1], heated.ground_heat_j, places=8)
         self.assertTrue((heated.exited == 0.).all())
+
+    def test_ground_heat_mask_selects_horizontal_cells(self):
+        grid = CartesianGrid((2, 1, 2), (1., 1., .5))
+        wind = FaceWind(np.zeros((2, 1, 3)), np.zeros((2, 2, 2)), np.zeros((3, 1, 2)))
+        solid = np.zeros((2, 1, 2), dtype=bool)
+        sources = [((i, 0, k), self.history, 30.) for k in range(2) for i in range(2)]
+
+        def diagnose(mass, cold):
+            return None, np.full_like(mass, 100.), np.full_like(mass, 1.2)
+
+        for compiled, buoyancy_model in ((True, "terminal"), (True, "mixture_inertia"), (False, "terminal")):
+            with self.subTest(compiled=compiled, buoyancy_model=buoyancy_model):
+                options = dict(
+                    diagnose=diagnose, ambient_density_kg_m3=1.2, ambient_temperature_k=290.,
+                    coupling=PlumeCoupling(ground_heat_w_m2_k=20., buoyancy_length_m=.75,
+                                           buoyancy_model=buoyancy_model),
+                    duration_s=2., output_interval_s=1., max_step_s=.05, compile_flux=compiled,
+                )
+                full = run_plume(grid, wind, solid, sources, **options)
+                local = run_plume(grid, wind, solid, sources, ground_heat_mask=[[True, False]], **options)
+                cold = run_plume(grid, wind, solid, sources, ground_heat_mask=[[False, False]], **options)
+                np.testing.assert_array_equal(local.means[..., 0], cold.means[..., 0])
+                np.testing.assert_array_equal(local.means[:, 0, 0, 0, 1], full.means[:, 0, 0, 0, 1])
+                np.testing.assert_array_equal(local.means[:, 0, 0, 1, 1], cold.means[:, 0, 0, 1, 1])
+                np.testing.assert_array_equal(local.means[:, 1, ..., 1], cold.means[:, 1, ..., 1])
+                self.assertGreater(local.ground_heat_j, 0.)
+                self.assertAlmostEqual(local.ground_heat_j * 2., full.ground_heat_j, places=8)
+                self.assertAlmostEqual(local.emitted[1] - local.retained[1], local.ground_heat_j, places=8)
+                with self.assertRaisesRegex(ValueError, "Ground heat mask"):
+                    run_plume(grid, wind, solid, sources, ground_heat_mask=[[True]], **options)
+
+    def test_source_tag_shares_mass_flux_and_does_not_change_feedback(self):
+        wind = FaceWind(np.ones((4, 1, 2)), self.wind.v, self.wind.w)
+        tagged = ReleaseHistory((0., 1.), (.3,))
+        sources = [((0, 0, 0), self.history, 30.), ((0, 0, 0), tagged, 30.)]
+
+        def diagnose(mass, cold):
+            return None, np.full_like(mass, 100.), np.full_like(mass, 1.1)
+
+        for compiled in (False, True):
+            with self.subTest(compiled=compiled):
+                options = dict(
+                    diagnose=diagnose, ambient_density_kg_m3=1.2, ambient_temperature_k=290.,
+                    coupling=PlumeCoupling(ground_heat_w_m2_k=20., buoyancy_length_m=.75),
+                    duration_s=2., output_interval_s=.5, max_step_s=.05, compile_flux=compiled,
+                )
+                control = run_plume(self.grid, wind, self.solid, sources, **options)
+                trace = run_plume(self.grid, wind, self.solid, sources, tagged_source_indices=(1,), **options)
+                np.testing.assert_array_equal(trace.means, control.means)
+                np.testing.assert_array_equal(trace.emitted, control.emitted)
+                np.testing.assert_allclose(trace.tagged_vapor_means, .75 * control.means[..., 0], rtol=1e-7)
+                emitted, retained, exited = trace.tagged_vapor_budget_kg
+                self.assertAlmostEqual(emitted, tagged.supplied_mass_kg, places=12)
+                self.assertGreater(exited, 0.)
+                self.assertAlmostEqual(emitted - retained - exited, 0., places=12)
+                with self.assertRaisesRegex(ValueError, "out of range"):
+                    run_plume(self.grid, wind, self.solid, sources, tagged_source_indices=(2,), **options)
+
+    def test_source_tag_window_partitions_one_history_without_changing_transport(self):
+        source = ((0, 0, 0), ReleaseHistory((0., 1.), (.3,)), 30.)
+
+        def diagnose(mass, cold):
+            return None, np.full_like(mass, 100.), np.full_like(mass, 1.1)
+
+        for compiled in (False, True):
+            with self.subTest(compiled=compiled):
+                options = dict(
+                    diagnose=diagnose, ambient_density_kg_m3=1.2, ambient_temperature_k=290.,
+                    coupling=PlumeCoupling(buoyancy_length_m=.75),
+                    duration_s=2., output_interval_s=.5, max_step_s=.05, compile_flux=compiled,
+                    center_source_in_step=True, tagged_source_indices=(0,),
+                )
+                full = run_plume(self.grid, self.wind, self.solid, [source], **options)
+                early = run_plume(self.grid, self.wind, self.solid, [source],
+                                  tagged_source_window_s=(0., .5), **options)
+                late = run_plume(self.grid, self.wind, self.solid, [source],
+                                 tagged_source_window_s=(.5, 1.), **options)
+                np.testing.assert_array_equal(early.means, full.means)
+                np.testing.assert_array_equal(late.means, full.means)
+                np.testing.assert_allclose(early.tagged_vapor_means + late.tagged_vapor_means,
+                                           full.tagged_vapor_means, rtol=2e-7, atol=1e-9)
+                self.assertAlmostEqual(early.tagged_vapor_budget_kg[0], .15, places=12)
+                self.assertAlmostEqual(late.tagged_vapor_budget_kg[0], .15, places=12)
+                with self.assertRaisesRegex(ValueError, "output clock"):
+                    run_plume(self.grid, self.wind, self.solid, [source],
+                              tagged_source_window_s=(0., .4), **options)
+
+    def test_retained_air_condensate_changes_buoyancy_and_conserves_species(self):
+        settings = PlumeCoupling(buoyancy_length_m=.75, buoyancy_model="mixture_inertia")
+        cell = (0, 0, 1)
+        n2 = ReleaseHistory((0., 1.), (.24,))
+        o2 = ReleaseHistory((0., 1.), (.12,))
+
+        def diagnose(mass, cold):
+            return None, np.full_like(mass, 100.), np.full_like(mass, 1.1)
+
+        control = self.simulate(1, settings, density=1.1)
+        states = [run_plume(
+            self.grid, self.wind, self.solid, [(cell, self.history, 30.)],
+            diagnose=diagnose, ambient_density_kg_m3=1.2, ambient_temperature_k=290.,
+            coupling=settings, duration_s=2., output_interval_s=1., max_step_s=.05,
+            compile_flux=compiled, retained_air_condensate=((cell, n2, o2),),
+        ) for compiled in (False, True)]
+        for state in states:
+            self.assertEqual(control.max_sink_m_s, 0.)
+            self.assertLess(state.max_sink_m_s, 0.)
+            self.assertGreater(state.means[-1, 0, 0, 0, 0], control.means[-1, 0, 0, 0, 0])
+            np.testing.assert_allclose(state.emitted[-2:], [n2.supplied_mass_kg, o2.supplied_mass_kg])
+            np.testing.assert_allclose(state.emitted[:2], control.emitted[:2], rtol=1e-14)
+            np.testing.assert_allclose(state.retained[[0, 1, 3, 4]], state.emitted[[0, 1, 3, 4]], rtol=1e-13)
+            self.assertAlmostEqual(state.vertical_impulse.balance_error_ns, 0., places=12)
+        np.testing.assert_allclose(states[0].means, states[1].means, rtol=1e-7, atol=1e-9)
+
+    def test_vertical_enhancement_responds_to_stable_stratification(self):
+        state = np.array((2., 8., 0., 0.)).reshape(2, 1, 1, 2)
+        rate = np.ones((1, 1, 1))
+        density = np.array([1.4, 1.2]).reshape(2, 1, 1)
+        calm = advance_vertical_enhancement(state, rate, rate * 0., density, 1.2, .5, .1, True)
+        weak = advance_vertical_enhancement(state, rate, rate, density, 1.2, .5, .1, True)
+        neutral = advance_vertical_enhancement(state, rate, rate, density, 1.2, .5, .1, False)
+        inverted = advance_vertical_enhancement(state, rate, rate, density[::-1], 1.2, .5, .1, True)
+        np.testing.assert_array_equal(calm, state)
+        np.testing.assert_array_equal(inverted, neutral)
+        self.assertGreater(weak[-1, 0, 0, 0], 0.)
+        self.assertLess(weak[-1, 0, 0, 0], neutral[-1, 0, 0, 0])
+        np.testing.assert_allclose(weak.sum(axis=0), state.sum(axis=0))
+
+    def test_vertical_enhancement_is_positive_and_conservative_with_two_open_faces(self):
+        state = np.zeros((4, 1, 1, 3))
+        state[1, 0, 0] = (1., 7., -2.)
+        rate = np.array([1., 1., 0.]).reshape(3, 1, 1)
+        density = np.ones(state.shape[:3])
+        result = advance_vertical_enhancement(state, rate, rate, density, 1., .1, 2., True)
+        np.testing.assert_array_equal(result[:, 0, 0, 0], [.5, 0., .5, 0.])
+        self.assertTrue((result[..., :2] >= 0.).all())
+        np.testing.assert_array_equal(result.sum(axis=0), state.sum(axis=0))
+
+    def test_density_limited_mixing_diagnoses_density_without_buoyant_drift(self):
+        def diagnose(mass, cold):
+            return None, np.full_like(mass, 100.), 1.2 + mass
+
+        solutions = {}
+        for variant in ("neutral", "density_limited"):
+            solutions[variant] = run_plume(
+                self.grid, self.wind, self.solid, [((0, 0, 0), self.history, 30.)],
+                diagnose=diagnose, ambient_density_kg_m3=1.2, ambient_temperature_k=290.,
+                coupling=PlumeCoupling(), duration_s=2., output_interval_s=1., max_step_s=.05,
+                diffusivity_xyz_m2_s=(0., 0., .04), vertical_mixing_enhancement=variant,
+            )
+            result = solutions[variant]
+            np.testing.assert_allclose(result.retained, result.emitted, rtol=1e-13)
+            self.assertEqual(result.max_rise_m_s, 0.)
+        self.assertLess(solutions["density_limited"].means[-1, 1, 0, 0, 0],
+                        solutions["neutral"].means[-1, 1, 0, 0, 0])
+
+    def test_mixing_development_uses_concentration_weighted_depth(self):
+        state = np.zeros((5, 1, 2, 3))
+        state[2, 0, 0] = (2., 8., 2.)
+        state[0, 0, 1] = state[4, 0, 1] = (1., 4., 1.)
+        vertical = np.full(state.shape[:3], .03)
+        result = advance_developing_mixing(state, vertical[:-1].copy(), vertical,
+                                          .1, 2, scale_by_column=True, dz=.5)
+        expected_thin = 2. * np.exp(-.03 * .1 / (.5**2 / 12.))
+        expected_thick = 2. * np.exp(-.03 * .1 / (.5**2 * (4. + 1. / 12.)))
+        np.testing.assert_array_equal(result[..., :2], state[..., :2])
+        np.testing.assert_allclose(result[..., 2].sum(axis=(0, 1)), [expected_thin, expected_thick])
+        self.assertTrue(np.all(result[..., 2] <= result[..., 0]))
+
+        mature = state.copy()
+        mature[..., 2] = 0.
+        density = np.linspace(1.3, 1.1, len(state))[:, None, None] * np.ones((1, 1, 2))
+        still = np.zeros_like(vertical[:-1])
+        stable = advance_developing_mixing(mature, vertical[:-1].copy(), vertical, .1, 2,
+                                           scale_by_column=True, dz=.5, density=density, shear_squared=still)
+        np.testing.assert_array_equal(stable, mature)
+        neutral = advance_developing_mixing(mature, vertical[:-1].copy(), vertical, .1, 2,
+                                            scale_by_column=True, dz=.5)
+        inverted = advance_developing_mixing(mature, vertical[:-1].copy(), vertical, .1, 2,
+                                             scale_by_column=True, dz=.5, density=density[::-1], shear_squared=still)
+        np.testing.assert_array_equal(inverted, neutral)
+        np.testing.assert_allclose(inverted.sum(axis=(0, 1, 2)), mature.sum(axis=(0, 1, 2)))
 
     def test_centered_source_partly_advects_in_the_first_step(self):
         grid = CartesianGrid((3, 1, 1), (1., 1., 1.))
@@ -237,3 +419,21 @@ class PlumeFeedbackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+def test_developing_mixing_starts_at_background_then_exchanges_scalars():
+    from swiftflow_dispersion.plume_mixing import advance_developing_mixing
+
+    state = np.zeros((2, 1, 1, 4))
+    state[0, 0, 0] = [1., 20., 3., 1.]
+    extra_rate = np.ones((1, 1, 1))
+    relaxation = np.full((2, 1, 1), .5)
+    first = advance_developing_mixing(state, extra_rate, relaxation, .5, 3)
+    np.testing.assert_array_equal(first[..., :3], state[..., :3])
+    np.testing.assert_allclose(first[0, 0, 0, 3], np.exp(-.25))
+    second = advance_developing_mixing(first, extra_rate, relaxation, .5, 3)
+    assert second[1, 0, 0, 0] > 0.
+    assert np.all((second[..., 3] >= 0.) & (second[..., 3] <= second[..., 0]))
+    np.testing.assert_allclose(second[..., :2].sum(axis=(0, 1, 2)), [1., 20.])
+    np.testing.assert_array_equal(second[..., 2], state[..., 2])
+    boundary = advance_developing_mixing(first, np.zeros_like(extra_rate), relaxation, .5, 3)
+    np.testing.assert_array_equal(boundary[..., :3], first[..., :3])

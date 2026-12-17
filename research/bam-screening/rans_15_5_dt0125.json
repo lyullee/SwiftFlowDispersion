@@ -1,0 +1,121 @@
+{
+  "flow": {
+    "wall_s": 55.27142559993081,
+    "cells": 54950,
+    "max_speed_m_s": 1.045422066104066
+  },
+  "scalar_batch_s": 4.190558499889448,
+  "scalar_steps": 720,
+  "dt_s": 0.125,
+  "divergence_max_s_1": 3.7096750000187306e-06,
+  "divergence_l1_m3_s": 0.00638909526361655,
+  "outflow_m3_s": 2397.819729041552,
+  "dt_cfl_max": 0.6385755271439083,
+  "sc_t": 0.7,
+  "results": [
+    {
+      "id": "w015_u05_gap_q3246",
+      "wind_from_deg": 15,
+      "wind_ref_m_s": 0.5,
+      "position": [
+        33.0,
+        33.0,
+        0.5
+      ],
+      "position_id": "gap",
+      "rate_kg_s": 0.03246,
+      "release_end_s": 45,
+      "run_end_s": 90,
+      "max_volume_m3": 96.0,
+      "probe_peaks_volpct": {
+        "bay_west": 2.013969666859851,
+        "bay_middle": 4.841096242394007e-15,
+        "bay_east": 2.4100454093715357e-21,
+        "bay_exit": 2.0245428947948434e-27,
+        "outer_walk": 8.635952882018266e-35,
+        "roof_level": 1.886122672924063e-19
+      },
+      "critical_probe": false,
+      "exceedance_probe_seconds": 0,
+      "mass_balance_kg": -1.7541523789077473e-14
+    },
+    {
+      "id": "w015_u05_gap_q6492",
+      "wind_from_deg": 15,
+      "wind_ref_m_s": 0.5,
+      "position": [
+        33.0,
+        33.0,
+        0.5
+      ],
+      "position_id": "gap",
+      "rate_kg_s": 0.06492,
+      "release_end_s": 45,
+      "run_end_s": 90,
+      "max_volume_m3": 208.0,
+      "probe_peaks_volpct": {
+        "bay_west": 4.027939333719702,
+        "bay_middle": 9.682192484788014e-15,
+        "bay_east": 4.8200908187430714e-21,
+        "bay_exit": 4.049085789589687e-27,
+        "outer_walk": 1.7271905764036531e-34,
+        "roof_level": 3.772245345848126e-19
+      },
+      "critical_probe": true,
+      "exceedance_probe_seconds": 10,
+      "mass_balance_kg": -3.5083047578154947e-14
+    },
+    {
+      "id": "w015_u05_end_q3246",
+      "wind_from_deg": 15,
+      "wind_ref_m_s": 0.5,
+      "position": [
+        77.0,
+        39.0,
+        0.5
+      ],
+      "position_id": "end",
+      "rate_kg_s": 0.03246,
+      "release_end_s": 45,
+      "run_end_s": 90,
+      "max_volume_m3": 84.0,
+      "probe_peaks_volpct": {
+        "bay_west": 0.013494659864372757,
+        "bay_middle": 0.932588190697639,
+        "bay_east": 1.3134018466441832,
+        "bay_exit": 0.0002743997773660626,
+        "outer_walk": 3.5520266447142906e-09,
+        "roof_level": 6.203810477511284e-05
+      },
+      "critical_probe": false,
+      "exceedance_probe_seconds": 0,
+      "mass_balance_kg": -6.639133687258436e-14
+    },
+    {
+      "id": "w015_u05_end_q6492",
+      "wind_from_deg": 15,
+      "wind_ref_m_s": 0.5,
+      "position": [
+        77.0,
+        39.0,
+        0.5
+      ],
+      "position_id": "end",
+      "rate_kg_s": 0.06492,
+      "release_end_s": 45,
+      "run_end_s": 90,
+      "max_volume_m3": 248.0,
+      "probe_peaks_volpct": {
+        "bay_west": 0.026989319728745513,
+        "bay_middle": 1.865176381395278,
+        "bay_east": 2.6268036932883665,
+        "bay_exit": 0.0005487995547321252,
+        "outer_walk": 7.104053289428581e-09,
+        "roof_level": 0.00012407620955022568
+      },
+      "critical_probe": false,
+      "exceedance_probe_seconds": 0,
+      "mass_balance_kg": -1.3278267374516872e-13
+    }
+  ]
+}

@@ -50,14 +50,31 @@ def sample_box(field_tzyx, grid, lower_xyz_m, upper_xyz_m):
     cropped, requested_volume = _box_overlap(grid, lower_xyz_m, upper_xyz_m)
     if cropped is None:
         return ReceptorTrace(np.full(len(field), np.nan), np.zeros(len(field)))
-    (xs, x), (ys, y), (zs, z) = cropped
-    values = field[:, zs, ys, xs]
+    (xs, _), (ys, _), (zs, _) = cropped
+    return _box_trace(field[:, zs, ys, xs], cropped, requested_volume)
+
+
+def sample_compact_box(field, grid, cell_index, lower_xyz_m, upper_xyz_m):
+    """Sample box means from columns indexed by the grid, with -1 for missing cells."""
+    cropped, requested_volume = _box_overlap(grid, lower_xyz_m, upper_xyz_m)
+    if cropped is None:
+        return ReceptorTrace(np.full(len(field), np.nan), np.zeros(len(field)))
+    slices = tuple(region for region, _ in reversed(cropped))
+    columns = cell_index[slices]
+    covered = columns >= 0
+    values = np.full((len(field), *columns.shape), np.nan, dtype=field.dtype)
+    values[:, covered] = field[:, columns[covered]]
+    return _box_trace(values, cropped, requested_volume)
+
+
+def _box_trace(values, cropped, requested_volume):
+    (_, x), (_, y), (_, z) = cropped
     weights = z[:, None, None] * y[None, :, None] * x[None, None, :]
     valid = np.isfinite(values)
     covered_volume = (weights * valid).sum(axis=(1, 2, 3))
     completeness = covered_volume / requested_volume
     weighted = (weights * np.where(valid, values, 0.)).sum(axis=(1, 2, 3))
-    means = np.divide(weighted, covered_volume, out=np.full(len(field), np.nan),
+    means = np.divide(weighted, covered_volume, out=np.full(len(values), np.nan),
                       where=(covered_volume > 0) & np.isclose(completeness, 1., rtol=0, atol=1e-10))
     return ReceptorTrace(means, np.minimum(completeness, 1.))
 

@@ -1,0 +1,70 @@
+{
+  "provenance": "BAM Drachhausen Trial 5 literature plan, simplified buildings",
+  "units": "m",
+  "axis": "+x north, +y west (facility-coordinate convention)",
+  "extent": [
+    98,
+    80,
+    30
+  ],
+  "boxes_xy_length_width_height": [
+    [
+      24,
+      12,
+      50,
+      14,
+      11
+    ],
+    [
+      24,
+      50,
+      50,
+      14,
+      11
+    ]
+  ],
+  "source_cases_xyz": {
+    "gap": [
+      33.0,
+      33.0,
+      0.5
+    ],
+    "end": [
+      77.0,
+      39.0,
+      0.5
+    ]
+  },
+  "virtual_probes_xyz": {
+    "bay_west": [
+      25.0,
+      33.0,
+      1.5
+    ],
+    "bay_middle": [
+      49.0,
+      39.0,
+      1.5
+    ],
+    "bay_east": [
+      69.0,
+      43.0,
+      1.5
+    ],
+    "bay_exit": [
+      81.0,
+      43.0,
+      1.5
+    ],
+    "outer_walk": [
+      81.0,
+      61.0,
+      1.5
+    ],
+    "roof_level": [
+      49.0,
+      39.0,
+      11.5
+    ]
+  }
+}

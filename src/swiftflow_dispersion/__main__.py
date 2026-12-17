@@ -26,6 +26,8 @@ def main():
         from .scenario import run_hydrogen_case
 
         case = json.loads(args.case.read_text(encoding="utf-8"))
+        if args.exchange_dir is not None and case.get("output_mode") == "latest":
+            parser.error("--exchange-dir requires the full field history; latest NPZ is already a standalone preview")
         summary = run_hydrogen_case(case, args.output, profile=args.profile)
         if args.exchange_dir is not None:
             from .exchange import export_diagnostic

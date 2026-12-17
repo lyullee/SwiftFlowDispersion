@@ -2,6 +2,7 @@
 
 import json
 import importlib.util
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -9,9 +10,13 @@ import unittest
 import numpy as np
 from scipy.ndimage import map_coordinates
 
-from swiftflow_dispersion.exchange import export_diagnostic
+from swiftflow_dispersion.exchange import export_diagnostic, read_latest_field
+from swiftflow_dispersion.jet import JetHandoff
 from swiftflow_dispersion.receptors import first_order_response, sample_point
-from swiftflow_dispersion.scenario import _combine_jet_sources, _jet_wind_at, _weather_periods, run_hydrogen_case
+from swiftflow_dispersion.scenario import (
+    _combine_jet_sources, _jet_wind_at, _mean_advection_periods, _time_dependent_jet_sources,
+    _weather_periods, run_hydrogen_case,
+)
 from swiftflow_dispersion.transport import CartesianGrid, ReleaseHistory
 from swiftflow_dispersion.wind import (
     FaceWind, divergence, inflow_field, obstacle_wind, rasterize_boxes, two_height_inflow_field,
@@ -34,6 +39,123 @@ def example_case():
 
 
 class ScenarioWeatherTests(unittest.TestCase):
+    def test_latest_preview_preserves_the_full_field_and_supports_legacy_files(self):
+        case = example_case()
+        with TemporaryDirectory() as folder:
+            field = Path(folder) / "field.npz"
+            preview = Path(folder) / "preview.npz"
+            run_hydrogen_case(case, field)
+            run_hydrogen_case(dict(case, include_latest_frame=True), preview)
+            with np.load(field) as full, np.load(preview) as fast:
+                for key in full.files:
+                    np.testing.assert_array_equal(full[key], fast[key])
+                for key in ("h2_volpct_from_mean", "temperature_k"):
+                    np.testing.assert_array_equal(fast[f"latest_{key}"], full[key][-1])
+            slow, fast = read_latest_field(field), read_latest_field(preview)
+            self.assertEqual(fast["grid_x_bearing_deg"], 75.)
+            self.assertEqual(fast["h2_volpct_from_mean"].shape, tuple(reversed(case["cells"])))
+            np.testing.assert_allclose(fast["time_bounds_s"], [2., 2.2])
+            for key in slow:
+                np.testing.assert_array_equal(fast[key], slow[key])
+            with self.assertRaisesRegex(ValueError, "requires field output"):
+                run_hydrogen_case(dict(case, output_mode="receptors", include_latest_frame=True),
+                                  Path(folder) / "unsupported.npz")
+
+    def test_mean_advection_weights_the_face_fluxes_and_keeps_mixing_clock(self):
+        grid = CartesianGrid((2, 2, 2), (1., 1., .5))
+        solid = np.zeros(grid.cells[::-1], dtype=bool)
+        first = obstacle_wind(grid, solid, *inflow_field(grid, 2., 270., 1., .01, profile_only=True),
+                              [], stratified=True)
+        second = obstacle_wind(grid, solid, *inflow_field(grid, 4., 180., 1., .01, profile_only=True),
+                               [], stratified=True)
+        mixing = (np.array([.1]), np.array([.2]))
+        periods = [(1., first, mixing[0]), (4., second, mixing[1])]
+        mean = _mean_advection_periods(periods)
+        self.assertIs(mean[0][1], mean[1][1])
+        for (end, wind, unchanged), expected in zip(mean, periods, strict=True):
+            self.assertEqual(end, expected[0])
+            self.assertIs(unchanged, expected[2])
+            for axis in "uvw":
+                np.testing.assert_allclose(getattr(wind, axis), .25 * getattr(first, axis)
+                                           + .75 * getattr(second, axis))
+        np.testing.assert_allclose(divergence(mean[0][1], grid.spacing_m), 0., atol=1e-13)
+
+    def test_latest_output_preserves_probe_history_and_exact_last_frame(self):
+        case = example_case()
+        case["ambient"]["relative_humidity"] = .6
+        case["receptors"][0].update(point_diagnostic_xyz_m=[2.23, 2.24, .56], response_t90_s=.4)
+        with TemporaryDirectory() as folder:
+            field = Path(folder) / "field.npz"
+            latest = Path(folder) / "latest.npz"
+            latest_only = Path(folder) / "preview.npz"
+            full = run_hydrogen_case(case, field)
+            preview = run_hydrogen_case(dict(case, output_mode="latest"), latest)
+            run_hydrogen_case(dict(case, output_mode="latest", receptors=[]), latest_only)
+            expected = read_latest_field(field)
+            for path in (latest, latest_only):
+                actual = read_latest_field(path)
+                for key in expected:
+                    np.testing.assert_array_equal(actual[key], expected[key])
+            with np.load(field) as archive, np.load(latest) as frame:
+                np.testing.assert_array_equal(frame["receptor_time_bounds_s"], archive["time_bounds_s"])
+                for key in archive.files:
+                    if key.startswith("receptor_"):
+                        np.testing.assert_array_equal(frame[key], archive[key])
+                self.assertNotIn("vapor_kg_m3", frame)
+            self.assertEqual(preview["balance_error_kg"], full["balance_error_kg"])
+            self.assertIsNone(preview["peak_volume_above_4volpct_m3"])
+
+    def test_compact_outputs_preserve_box_coverage_and_tracked_pool_vapor(self):
+        case = example_case()
+        case["source"] = dict(pressure_pa=400000., temperature_k=24.,
+                              vapor_xyz_m=[2.2, 2.2, .6], times_s=[0., 1.07], rates_kg_s=[.03])
+        case["pool"] = dict(area_m2=.5, capture_fraction=.5, effusivity=1000.,
+                            ground_temperature_k=290., vapor_xyz_m=[2.25, 2.25, .1])
+        case["plume_coupling"] = dict(ground_heat_w_m2_k=20., ground_temperature_k=290.)
+        case["track_pool_vapor"] = True
+        case["boxes"] = [(3., 2., 1., 1., 1.)]
+        case["receptors"] = [
+            dict(id="pool", lower_xyz_m=[1.7, 1.6, 0.], upper_xyz_m=[2.6, 2.65, .9],
+                 point_diagnostic_xyz_m=[2.22, 2.22, .2], response_t90_s=.4),
+            dict(id="solid", lower_xyz_m=[3., 2., 0.], upper_xyz_m=[4.5, 3., 1.]),
+            dict(id="outside", lower_xyz_m=[-2., -2., 0.], upper_xyz_m=[-1., -1., .5]),
+        ]
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            full_path = root / "field.npz"
+            full = run_hydrogen_case(case, full_path)
+            self.assertGreater(full["pool_vapor_kg"], 0.)
+            with np.load(full_path) as reference:
+                self.assertGreater(np.nanmax(reference["receptor_point_pool_volpct"]), 0.)
+                self.assertEqual(reference["receptor_valid_volume_fraction"][-1, 2], 0.)
+                self.assertTrue(np.isnan(reference["receptor_volpct"][-1, 1:]).all())
+                for mode in ("latest", "receptors"):
+                    path = root / f"{mode}.npz"
+                    actual = run_hydrogen_case(dict(case, output_mode=mode), path)
+                    self.assertEqual(actual["pool_vapor_budget_kg"], full["pool_vapor_budget_kg"])
+                    with np.load(path) as compact:
+                        for key in reference.files:
+                            if key.startswith("receptor_"):
+                                np.testing.assert_array_equal(compact[key], reference[key])
+
+    def test_reuse_speed_projection_keeps_obstacle_flow_and_two_height_fallback(self):
+        grid = CartesianGrid((12, 10, 6), (.5, .5, .5))
+        boxes = [(2., 1.5, 1., 1., 1.5)]
+        solid = rasterize_boxes(grid, boxes)
+        blocks = [dict(end_s=i + 1., speed_m_s=speed, from_deg=direction) for i, (speed, direction)
+                  in enumerate(((0., 270.), (.4, 270.), (2., 270.), (2., 235.), (2., 270.)))]
+        blocks[-1]["lower_observation"] = dict(height_m=.5, speed_m_s=.6, from_deg=255.)
+        weather = dict(reference_height_m=1., roughness_m=.01, periods=blocks)
+        for model in ("deficit", "weighted_deficit", "roll", "separated"):
+            direct = _weather_periods(grid, solid, boxes, dict(weather, wake_model=model), 5., True)
+            scaled = _weather_periods(grid, solid, boxes,
+                                      dict(weather, wake_model=model, reuse_speed_projection=True), 5., True)
+            for (_, reference, diffusion), (_, cached, reused_diffusion) in zip(direct, scaled, strict=True):
+                for axis in "uvw":
+                    np.testing.assert_allclose(getattr(cached, axis), getattr(reference, axis), atol=2e-9)
+                np.testing.assert_array_equal(diffusion, reused_diffusion)
+            np.testing.assert_array_equal(scaled[-1][1].u, direct[-1][1].u)
+
     def test_receptor_only_output_matches_the_full_field_observation_operator(self):
         case = example_case()
         case["ambient"]["relative_humidity"] = .8
@@ -64,6 +186,29 @@ class ScenarioWeatherTests(unittest.TestCase):
         wind = FaceWind(u, np.zeros((2, 3, 2)), np.zeros((3, 2, 2)))
         np.testing.assert_allclose(_jet_wind_at(wind, grid, (0, 0, 1), (.5, .5, .5)), [2., 0., 0.])
         np.testing.assert_allclose(_jet_wind_at(wind, grid, (0, 0, 1), None), [3., 0., 0.])
+
+    def test_dynamic_handoff_transfers_relative_vertical_momentum_only_in_free_jet(self):
+        grid = CartesianGrid((4, 4, 4), (.5, .5, .5))
+        wind = FaceWind(np.zeros((4, 4, 5)), np.zeros((4, 5, 4)), np.full((5, 4, 4), .25))
+        solid = np.zeros((4, 4, 4), dtype=bool)
+        position = (.75, .75, .75)
+        state = JetHandoff(
+            position_xyz_m=position, direction_xyz=(.8, 0., -.6), speed_m_s=2.,
+            radius_m=.15, entrained_air_kg_s=2., hydrogen_kg_s=1., temperature_k=100.,
+            vapor_mass_fraction=1., air_enthalpy_deficit_w=0., evaporation_power_w=0.,
+            path_m=.5, ground_impact=False, centerline_xyz_m=(position,),
+        )
+        for enabled, ground, expected in ((False, False, 0.), (True, False, -4.35), (True, True, 0.)):
+            with self.subTest(enabled=enabled, ground=ground):
+                handoff = replace(state, ground_attached=ground)
+                sources, *_ = _time_dependent_jet_sources(
+                    grid, solid, [], (1, 1, 1), [(1., wind, None)],
+                    ReleaseHistory((0., 1.), (1.,)), 100., lambda *_: handoff, 1.,
+                    use_momentum=True, transfer_vertical_momentum=enabled,
+                )
+                transferred = sum(history.supplied_mass_kg * vector[0]
+                                  for _, history, _, vector in sources)
+                np.testing.assert_allclose(transferred, [4.8, 0., expected])
 
     def test_local_wind_stencil_matches_full_centered_field_at_faces_and_edges(self):
         grid = CartesianGrid((4, 5, 1), (.5, 1., .25))
@@ -159,6 +304,7 @@ class ScenarioWeatherTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             reference = Path(folder) / "reference.npz"
             probed = Path(folder) / "probed.npz"
+            case["receptors"][0]["point_diagnostic_xyz_m"] = [2.35, 2.2, .6]
             before = run_hydrogen_case(case, reference)
             case["receptors"][0]["jet_probe_xyz_m"] = [2.35, 2.2, .6]
             after = run_hydrogen_case(case, probed)
@@ -168,26 +314,38 @@ class ScenarioWeatherTests(unittest.TestCase):
                     np.testing.assert_array_equal(old[key], new[key])
                 self.assertGreater(new["receptor_jet_time_fraction"][0, 0], .95)
                 self.assertGreater(new["receptor_with_jet_volpct"][0, 0], 95.)
+                np.testing.assert_array_equal(old["receptor_point_volpct"], new["receptor_point_volpct"])
+                self.assertGreater(new["receptor_with_jet_point_volpct"][0, 0], 95.)
 
     @unittest.skipUnless(importlib.util.find_spec("CoolProp"), "Requires the cryogenic extra")
     def test_evaporating_jet_can_switch_from_warm_gas_to_nominal_flash(self):
         example = Path(__file__).resolve().parents[1] / "examples/synthetic_hydrogen.json"
         case = json.loads(example.read_text(encoding="utf-8"))
         case.update(duration_s=2., output_interval_s=.5)
-        case["source"].update(times_s=[0., .5, 1.], rates_kg_s=[.05, .10],
-                              flash_inlet_by_interval=[dict(pressure_pa=101325., temperature_k=130.), None])
+        from CoolProp.CoolProp import PropsSI
+
+        interval_enthalpy = PropsSI("Hmass", "P", 151325., "Q", .1, "Hydrogen")
+        case["source"].update(
+            times_s=[0., .5, 1., 1.5], rates_kg_s=[.05, .10, .10],
+            flash_inlet_by_interval=[dict(pressure_pa=101325., temperature_k=130.), None,
+                                     dict(pressure_pa=151325., enthalpy_j_kg=interval_enthalpy)])
         case["source"]["jet"] = dict(direction_xyz=[1., 0., 0.], exit_speed_m_s=10., path_limit_m=.1,
                                      entrainment_coefficient=0., time_dependent_handoff=True,
                                      handoff_travel_time=True, evaporate_liquid=True)
         case["pool"]["capture_fraction"] = 0.
         with TemporaryDirectory() as folder:
             result = run_hydrogen_case(case, Path(folder) / "transient-flash.npz")
-        warm, cold = result["jet_handoff"]["states"]
+        warm, cold, prescribed = result["jet_handoff"]["states"]
         self.assertAlmostEqual(warm["inlet_flash_vapor_temperature_k"], 130.)
         self.assertEqual(warm["vapor_mass_fraction"], 1.)
         self.assertNotIn("inlet_flash_vapor_mass_fraction", cold)
         self.assertAlmostEqual(cold["vapor_mass_fraction"], result["flash"]["vapor_mass_fraction"])
-        self.assertAlmostEqual(result["direct_vapor_kg"], .05 * .5 + .10 * .5 * cold["vapor_mass_fraction"])
+        liquid = PropsSI("Hmass", "P", 101325., "Q", 0., "Hydrogen")
+        vapor = PropsSI("Hmass", "P", 101325., "Q", 1., "Hydrogen")
+        expected_fraction = (interval_enthalpy - liquid) / (vapor - liquid)
+        self.assertAlmostEqual(prescribed["inlet_flash_vapor_mass_fraction"], expected_fraction)
+        self.assertAlmostEqual(result["direct_vapor_kg"],
+                               .05 * .5 + .10 * .5 * (cold["vapor_mass_fraction"] + expected_fraction))
         self.assertAlmostEqual(result["balance_error_kg"], 0.)
         self.assertAlmostEqual(result["jet_handoff"]["arrived_evaporation_energy_j"], 0.)
 
@@ -277,6 +435,42 @@ class ScenarioWeatherTests(unittest.TestCase):
         self.assertAlmostEqual(evolving["balance_error_kg"], 0.)
         starts = [(row["feed_start_s"], row["feed_end_s"]) for row in evolving["jet_handoff"]["states"]]
         self.assertTrue(all(end - start <= .2 + 1e-12 for start, end in starts))
+
+    def test_lower_wind_turn_preserves_speed_and_measured_levels(self):
+        grid = CartesianGrid((4, 3, 11), (1., 1., 1.))
+        args = grid, (5., 2., 240.), (10., 3., 270.), .01
+        standard, _ = two_height_inflow_field(*args, profile_only=True)
+        turning, _ = two_height_inflow_field(*args, profile_only=True, lower_turn=True)
+        np.testing.assert_allclose(np.linalg.norm(turning, axis=1), np.linalg.norm(standard, axis=1))
+        np.testing.assert_array_equal(turning[5:], standard[5:])
+        low_bearing = np.degrees(np.arctan2(-turning[0, 0], -turning[0, 1])) % 360.
+        self.assertAlmostEqual(low_bearing, 210.)
+
+    def test_measured_wind_residual_adds_only_horizontal_diffusion(self):
+        grid = CartesianGrid((4, 3, 3), (1., 1., 1.))
+        solid = np.zeros(grid.cells[::-1], dtype=bool)
+        wind = dict(speed_m_s=2., from_deg=270., reference_height_m=2., roughness_m=.01)
+        _, faces, diffusion = _weather_periods(grid, solid, [], wind, 1., True)[0]
+        recorded = dict(wind, horizontal_residual_diffusivity_at_reference_m2_s=[.2, .1])
+        _, same_faces, enhanced = _weather_periods(grid, solid, [], recorded, 1., True)[0]
+        for axis in "uvw":
+            np.testing.assert_array_equal(getattr(faces, axis), getattr(same_faces, axis))
+        np.testing.assert_array_equal(diffusion[2], enhanced[2])
+        np.testing.assert_allclose((enhanced[0] - diffusion[0])[:, 0, 0], [.05, .15, .25])
+        np.testing.assert_allclose((enhanced[1] - diffusion[1])[:, 0, 0], [.025, .075, .125])
+
+    def test_vertical_scalar_schmidt_changes_only_vertical_diffusion(self):
+        grid = CartesianGrid((4, 3, 3), (1., 1., 1.))
+        solid = np.zeros(grid.cells[::-1], dtype=bool)
+        wind = dict(speed_m_s=2., from_deg=270., reference_height_m=2., roughness_m=.01)
+        _, faces, diffusion = _weather_periods(grid, solid, [], wind, 1., True)[0]
+        _, same_faces, enhanced = _weather_periods(grid, solid, [], dict(wind, vertical_scalar_schmidt=.7),
+                                                   1., True)[0]
+        for axis in "uvw":
+            np.testing.assert_array_equal(getattr(faces, axis), getattr(same_faces, axis))
+        for before, after in zip(diffusion[:2], enhanced[:2], strict=True):
+            np.testing.assert_array_equal(before, after)
+        np.testing.assert_allclose(enhanced[2], diffusion[2] / .7)
 
     def test_two_height_weather_anchors_vectors_and_changes_between_periods(self):
         grid = CartesianGrid((2, 2, 6), (1., 1., 2.))

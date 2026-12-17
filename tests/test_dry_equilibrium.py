@@ -3,6 +3,7 @@
 import unittest
 
 import numpy as np
+import pytest
 
 from swiftflow_dispersion.cryogenic import FlashState, ideal_dry_mixture
 from swiftflow_dispersion.moisture import CP_AIR, CP_H2, M_AIR, M_H2, R
@@ -21,6 +22,34 @@ def bracketed_temperature(mass, cold_j_m3, ambient, pressure, low, high):
 
 
 class DryEquilibriumTests(unittest.TestCase):
+    def test_compiled_override_matches_numpy_across_phase_limits(self):
+        pytest.importorskip("numba")
+        ambient, pressure, low = 285., 100_000., 20.37
+        flash = FlashState(1., 410., low, 1.)
+        ambient_limit = pressure * M_H2 / (R * ambient)
+        cold_limit = pressure * M_H2 / (R * low)
+        rng = np.random.default_rng(2026)
+        samples = np.r_[-.1, 0., .001, ambient_limit, cold_limit,
+                        np.nextafter(cold_limit, np.inf), cold_limit * 1.001, np.nan, np.inf,
+                        np.power(10., rng.uniform(-14., .3, 256))]
+        mass, cold = np.meshgrid(samples, [-1e10, -2000., 0., 2000., 1e10, np.nan])
+        with np.errstate(invalid="ignore"):
+            expected = ideal_dry_mixture(mass, np.zeros_like(mass), flash, ambient, pressure,
+                                         cold_content_j_m3=cold)
+        actual = ideal_dry_mixture(mass, np.zeros_like(mass), flash, ambient, pressure,
+                                   cold_content_j_m3=cold, compile_equilibrium=True)
+        np.testing.assert_array_equal(actual, expected)
+
+    def test_cold_air_without_hydrogen(self):
+        ambient, pressure, target = 285., 101325., 220.
+        flash = FlashState(1., 25., 20., 1.)
+        density = pressure * M_AIR / (R * target)
+        volpct, temperature, result_density = ideal_dry_mixture(
+            np.zeros(1), np.zeros(1), flash, ambient, pressure,
+            cold_content_j_m3=np.array([density * CP_AIR * (ambient - target)]),
+        )
+        np.testing.assert_allclose([volpct[0], temperature[0], result_density[0]], [0., target, density])
+
     def test_matches_enthalpy_inversion_for_cold_and_hot_sources(self):
         rng = np.random.default_rng(2026)
         mass = np.power(10., rng.uniform(-9., .3, 4000))

@@ -4,7 +4,7 @@
 
 SwiftFlow Dispersion calculates time-resolved hydrogen concentration on a Cartesian grid. The Python engine combines obstacle-aware diagnostic winds, conservative finite-volume transport, and optional cryogenic source physics. It can report concentrations at receptors or export a gridded field for a digital twin. The current research alpha focuses on hydrogen and liquid hydrogen (LH₂) scenarios. The first source archive used the name GasDispersion3D. See the [original version](https://doi.org/10.5281/zenodo.25074365) for historical citations.
 
-[PyPI](https://pypi.org/project/swiftflow-dispersion/0.1.0a3/) · [Zenodo archive](https://doi.org/10.5281/zenodo.25074645) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/SwiftFlowDispersion/issues)
+[GitHub research alpha v0.1.0a4](https://github.com/lyullee/SwiftFlowDispersion/releases/tag/v0.1.0a4) · [PyPI v0.1.0a3](https://pypi.org/project/swiftflow-dispersion/0.1.0a3/) · [Zenodo archive](https://doi.org/10.5281/zenodo.25074645) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/SwiftFlowDispersion/issues)
 
 [![Animated comparison of six synthetic LH₂ dispersion scenarios](docs/media/dispersion-preview.gif)](docs/media/overview.mp4)
 
@@ -12,6 +12,7 @@ SwiftFlow Dispersion calculates time-resolved hydrogen concentration on a Cartes
 
 Each panel shows a different synthetic layout under the same release and wind. Read the colored surfaces as hydrogen concentration levels. The red surface is the 4 vol% contour. The volume displayed on each panel counts grid cells whose one-second mean concentration meets or exceeds that level.
 
+- [Facility screening study](#facility-screening-study)
 - [Install and check the command](#install-and-check-the-command)
 - [Run the synthetic LH₂ example](#run-the-synthetic-lh2-example)
 - [Reproduce the six 3D examples](#reproduce-the-six-3d-examples)
@@ -20,6 +21,16 @@ Each panel shows a different synthetic layout under the same release and wind. R
 - [Use the Python API](#use-the-python-api)
 - [Validation and model scope](#validation-and-model-scope)
 - [License and citation](#license-and-citation)
+
+## Facility screening study
+
+The v0.1.0a4 research alpha archives the Python engine used for the BAM outdoor two-building screening study. The study used 96 SwiftFlow cold-vapor cases and 24 matched-input passive transport cases with an OpenFOAM RANS reference. Keeping only the upper third retained 6 of 8 reference-priority cases and missed the sole nominal virtual-probe exceedance. Keeping the upper two thirds retained all 8 and that exceedance. All six reference wind solutions were still required by that policy. The matched reference comparison concerns isothermal gas transport.
+
+[Study methods and case outputs](research/bam-screening/README.md) · [24-case comparison](research/bam-screening/scenario_comparison.csv) · [3D snapshot](research/bam-screening/bam_3d_matched_window.png) · [Interactive 3D viewer download](https://github.com/lyullee/SwiftFlowDispersion/releases/download/v0.1.0a4/bam_3d_interactive.html)
+
+To install the GitHub research alpha from its source tag, use:
+
+    python -m pip install "swiftflow-dispersion[cryogenic,fast,geometry] @ git+https://github.com/lyullee/SwiftFlowDispersion.git@v0.1.0a4"
 
 ## Install and check the command
 
@@ -41,7 +52,7 @@ python -m venv .venv
 source .venv/bin/activate
 ~~~
 
-Install the alpha release and its example dependencies from PyPI. The smoke case runs without an input file and writes a passive scalar test field.
+Install the published v0.1.0a3 distribution and its example dependencies from PyPI. The smoke case runs without an input file and writes a passive scalar test field.
 
 ~~~shell
 python -m pip install "swiftflow-dispersion[cryogenic,fast,visual]==0.1.0a3"
@@ -53,6 +64,7 @@ swiftflow-dispersion smoke.npz
 | --- | --- |
 | `cryogenic` | CoolProp properties for cryogenic feed and pool cases |
 | `fast` | Numba kernels for compiled transport, equilibrium and related paths |
+| `geometry` | Shapely for optional cut-cell geometry |
 | `visual` | PyVista, Pillow and FFmpeg support for the example renderer |
 | `test` | Pytest for local development |
 
@@ -138,7 +150,7 @@ Use `swiftflow_dispersion.batch.run_batch` for independent cases and `swiftflow_
 
 ## Validation and model scope
 
-The [validation notes](docs/VALIDATION.md) summarize results for public LH₂ reference experiments, synthetic geometry checks, and current limits. The figures in this repository are produced from synthetic inputs. Applications involving live alarms require validation against the intended site, operating conditions, and sensor response.
+The [validation notes](docs/VALIDATION.md) summarize results for public LH₂ reference experiments, synthetic geometry checks, and current limits. The demonstration figures use synthetic inputs. The separate BAM research figures use a simplified layout derived from a published plan. Applications involving live alarms require validation against the intended site, operating conditions, and sensor response.
 
 ## License and citation
 

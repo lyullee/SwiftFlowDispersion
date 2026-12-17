@@ -1,0 +1,43 @@
+{
+  "flow": {
+    "wall_s": 48.752971600042656,
+    "cells": 54950,
+    "max_speed_m_s": 2.607368598014017
+  },
+  "scalar_batch_s": 1.0076836000662297,
+  "scalar_steps": 450,
+  "dt_s": 0.2,
+  "divergence_max_s_1": 6.986172500000887e-05,
+  "divergence_l1_m3_s": 0.06161811625582085,
+  "outflow_m3_s": 5639.639489374286,
+  "dt_cfl_max": 0.23204483755943403,
+  "sc_t": 0.7,
+  "results": [
+    {
+      "id": "w070_u10_gap_q6492",
+      "wind_from_deg": 70,
+      "wind_ref_m_s": 1.0,
+      "position": [
+        33.0,
+        33.0,
+        0.5
+      ],
+      "position_id": "gap",
+      "rate_kg_s": 0.06492,
+      "release_end_s": 45,
+      "run_end_s": 90,
+      "max_volume_m3": 44.0,
+      "probe_peaks_volpct": {
+        "bay_west": 0.74141725048883,
+        "bay_middle": 5.970160592474248e-12,
+        "bay_east": 1.139742612449229e-21,
+        "bay_exit": 1.3907341020971362e-26,
+        "outer_walk": 1.1510175360633958e-25,
+        "roof_level": 7.55494640673595e-10
+      },
+      "critical_probe": false,
+      "exceedance_probe_seconds": 0,
+      "mass_balance_kg": -8.881784197001252e-16
+    }
+  ]
+}

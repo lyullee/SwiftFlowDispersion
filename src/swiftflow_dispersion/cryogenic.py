@@ -1,12 +1,12 @@
 """Independent equilibrium flash and fixed-area, conduction-fed pool."""
 
 from dataclasses import dataclass
-from math import pi, sqrt
+from math import exp, expm1, pi, sqrt
 
 import numpy as np
-from scipy.special import erfcx
 
 from .moisture import CP_AIR, CP_H2, CP_LIQUID, FUSION_J_KG, M_AIR, M_H2, R, TRIPLE_K
+from .pool import PoolEvolution, evolve_pool, film_energy
 from .transport import ReleaseHistory
 
 
@@ -61,6 +61,8 @@ class PoolSettings:
     rainfall_mm_h: float = 0.
     rain_temperature_k: float = TRIPLE_K
     film_coefficient_w_m2_k: float | None = None
+    plate_areal_heat_capacity_j_m2_k: float | None = None
+    plate_back_coefficient_w_m2_k: float = 0.
 
     def __post_init__(self):
         values = (self.area_m2, self.effusivity_j_m2_k_sqrt_s, self.ground_temperature_k,
@@ -72,6 +74,11 @@ class PoolSettings:
         film = self.film_coefficient_w_m2_k
         if film is not None and (not np.isfinite(film) or film < 0.):
             raise ValueError("Pool film coefficient must be finite and nonnegative")
+        capacity = self.plate_areal_heat_capacity_j_m2_k
+        back = self.plate_back_coefficient_w_m2_k
+        if (not np.isfinite(back) or back < 0. or (capacity is None and back)
+                or (capacity is not None and (not np.isfinite(capacity) or capacity <= 0. or not film))):
+            raise ValueError("A finite pool plate requires positive heat capacity and film coefficient")
 
 
 @dataclass(frozen=True)
@@ -83,6 +90,7 @@ class HydrogenSource:
     uncaptured_liquid_kg: float
     pool_heat_used_j: float
     pool_rain_heat_used_j: float = 0.
+    pool_evolution: PoolEvolution | None = None
 
     @property
     def balance_error_kg(self):
@@ -113,21 +121,8 @@ def pool_film_coefficient(flash, pressure_pa, wall_k, fluid="Hydrogen"):
                          (viscosity * superheat * capillary_length))**.25)
 
 
-def _pool_film_energy(ages, area, effusivity, superheat, coefficient):
-    """Integrate the semi-infinite substrate flux at a Robin boundary."""
-    if not (coefficient and effusivity and superheat):
-        return np.zeros_like(ages)
-    beta = coefficient * np.sqrt(ages) / effusivity
-    heat = np.empty_like(beta)
-    small = beta < 1e-3
-    b = beta[small]
-    heat[small] = b**2 * (1. - 4. * b / (3. * sqrt(pi)) + .5 * b**2)
-    b = beta[~small]
-    heat[~small] = erfcx(b) - 1. + 2. * b / sqrt(pi)
-    return area * superheat * (effusivity**2 / coefficient) * heat
-
-
-def partition_release(feed, flash, pool, duration_s, integration_interval_s, *, vapor_fractions=None):
+def partition_release(feed, flash, pool, duration_s, integration_interval_s, *, vapor_fractions=None,
+                      spreading=None, liquid_density_kg_m3=None):
     """Return conservative direct vapor, re-evaporated and liquid budgets.
 
     Ground heating is integrated over each step from the semi-infinite
@@ -150,6 +145,14 @@ def partition_release(feed, flash, pool, duration_s, integration_interval_s, *, 
         raise ValueError("Expected a vapor fraction in [0,1] for each feed interval")
     vapor = ReleaseHistory(feed.edges_s, tuple(np.asarray(feed.rates_kg_s) * fractions))
     liquid_rates = np.asarray(feed.rates_kg_s) * (1 - fractions)
+    if spreading is not None:
+        if pool.plate_areal_heat_capacity_j_m2_k is not None:
+            raise ValueError("Finite plate heat capacity requires a fixed wetted footprint")
+        captured = ReleaseHistory(feed.edges_s, tuple(liquid_rates * pool.capture_fraction))
+        moving = evolve_pool(captured, flash, pool, spreading, liquid_density_kg_m3, duration_s)
+        return HydrogenSource(vapor, moving.vapor, feed.supplied_mass_kg, moving.inventory_kg[-1],
+                              float(np.dot(np.diff(feed.edges_s), liquid_rates * (1. - pool.capture_fraction))),
+                              moving.heat_used_j, moving.rain_heat_used_j, moving)
     changes = np.asarray(feed.edges_s)
     edges = np.unique(np.concatenate((np.arange(0, duration_s, integration_interval_s), changes, [duration_s])))
     rates = []
@@ -159,8 +162,10 @@ def partition_release(feed, flash, pool, duration_s, integration_interval_s, *, 
     thermal_drive = max(0., pool.ground_temperature_k - flash.saturation_temperature_k)
     heating = 2 * pool.area_m2 * pool.effusivity_j_m2_k_sqrt_s * thermal_drive / sqrt(pi)
     film_heat = None
-    if pool.film_coefficient_w_m2_k is not None:
-        film_heat = np.diff(_pool_film_energy(np.maximum(edges - arrival, 0.), pool.area_m2,
+    plate_capacity = pool.plate_areal_heat_capacity_j_m2_k
+    plate_temperature = pool.ground_temperature_k
+    if pool.film_coefficient_w_m2_k is not None and plate_capacity is None:
+        film_heat = np.diff(film_energy(np.maximum(edges - arrival, 0.), pool.area_m2,
                                              pool.effusivity_j_m2_k_sqrt_s, thermal_drive,
                                              pool.film_coefficient_w_m2_k))
     rain_power = (pool.area_m2 * pool.rainfall_mm_h / 3600.
@@ -171,12 +176,26 @@ def partition_release(feed, flash, pool, duration_s, integration_interval_s, *, 
         liquid = (end - start) * liquid_rate
         inventory += pool.capture_fraction * liquid
         uncaptured += (1 - pool.capture_fraction) * liquid
-        energy = (heating * (sqrt(max(0., end - arrival)) - sqrt(max(0., start - arrival)))
-                  if film_heat is None else max(0., film_heat[step]))
+        if plate_capacity is None:
+            energy = (heating * (sqrt(max(0., end - arrival)) - sqrt(max(0., start - arrival)))
+                      if film_heat is None else max(0., film_heat[step]))
+        else:
+            dt = end - start
+            # Replenish plate energy from the backing, then allow film boiling
+            # to draw only the sensible heat that the plate can supply.
+            plate_temperature = pool.ground_temperature_k + (
+                (plate_temperature - pool.ground_temperature_k)
+                * exp(-pool.plate_back_coefficient_w_m2_k * dt / plate_capacity)
+            )
+            fraction = -expm1(-pool.film_coefficient_w_m2_k * dt / plate_capacity)
+            superheat = max(0., plate_temperature - flash.saturation_temperature_k)
+            energy = pool.area_m2 * plate_capacity * superheat * fraction
         rain_energy = rain_power * (end - start)
         evaporated = min(inventory, (energy + rain_energy) / flash.latent_heat_j_kg)
         inventory -= evaporated
         used = evaporated * flash.latent_heat_j_kg
+        if plate_capacity is not None and pool.area_m2:
+            plate_temperature -= min(energy, used) / (pool.area_m2 * plate_capacity)
         heat_used += used
         rain_heat_used += min(rain_energy, max(0., used - energy))
         rates.append(evaporated / (end - start))
@@ -185,7 +204,7 @@ def partition_release(feed, flash, pool, duration_s, integration_interval_s, *, 
 
 
 def ideal_dry_mixture(direct_kg_m3, pool_kg_m3, flash, ambient_temperature_k, pressure_pa, *,
-                      cold_content_j_m3=None):
+                      cold_content_j_m3=None, compile_equilibrium=False):
     """Diagnostic vol%, temperature and density from mean vapor mass fields.
 
     The cell has a fixed volume and pressure. Solve enthalpy mixing and the
@@ -198,6 +217,13 @@ def ideal_dry_mixture(direct_kg_m3, pool_kg_m3, flash, ambient_temperature_k, pr
         raise ValueError("Invalid ambient state")
     concentration = np.asarray(direct_kg_m3 + pool_kg_m3, dtype=float)
     lower, upper = min(temperatures), max(temperatures)
+    if compile_equilibrium and cold_content_j_m3 is not None:
+        cold = np.asarray(cold_content_j_m3)
+        if cold.shape == concentration.shape and cold.dtype == concentration.dtype:
+            from .fast_flux import dry_equilibrium
+
+            values = dry_equilibrium(concentration.ravel(), cold.ravel(), ambient, pressure_pa, lower, upper)
+            return tuple(row.reshape(concentration.shape) for row in values)
     moles_h2 = concentration / M_H2
     pressure_over_r = pressure_pa / R
     capacity_h2 = CP_H2 * concentration
@@ -217,7 +243,9 @@ def ideal_dry_mixture(direct_kg_m3, pool_kg_m3, flash, ambient_temperature_k, pr
         ambient - np.divide(energy, capacity_h2, out=np.zeros_like(energy), where=capacity_h2 > 0),
         lower, upper,
     )
-    has_air = (concentration > 0) & (moles_h2 * pure_temperature < pressure_over_r)
+    has_air = ((concentration > 0) | ((concentration == 0.) & (energy > 0.))) & (
+        moles_h2 * pure_temperature < pressure_over_r
+    )
 
     # For positive air content, C(T) = A + B/T. Substituting in
     # energy = (ambient - T) * C(T) gives a quadratic in T.
@@ -228,7 +256,6 @@ def ideal_dry_mixture(direct_kg_m3, pool_kg_m3, flash, ambient_temperature_k, pr
     discriminant = np.maximum(0., q*q + 4*a*b*ambient)
     mixed_temperature = (2*b*ambient) / (q + np.sqrt(discriminant))
     temperature = np.where(has_air, np.clip(mixed_temperature, lower, upper), pure_temperature)
-    temperature = np.where(concentration == 0, ambient, temperature)
     total = pressure_over_r / temperature
     fraction = moles_h2 / total
     invalid = (fraction > 1 + 1e-8) | (concentration < 0) | ~np.isfinite(temperature)

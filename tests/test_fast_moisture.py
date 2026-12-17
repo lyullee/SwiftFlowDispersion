@@ -27,8 +27,8 @@ class MoistureEquilibriumTests(unittest.TestCase):
         coexist_cold = (liquid + ice) / 2
         self.assertGreater(ice, liquid)
 
-        inputs = (np.array([0., -.1, np.nan, h2, h2, h2, 20.]), 0., flash, ambient, pressure, humidity)
-        cold = np.array([0., 0., np.nan, 0., coexist_cold, CP_H2 * h2 * (ambient - 21.), 0.])
+        inputs = (np.array([0., -.1, np.nan, h2, h2, h2, 20., 0.]), 0., flash, ambient, pressure, humidity)
+        cold = np.array([0., 0., np.nan, 0., coexist_cold, CP_H2 * h2 * (ambient - 21.), 0., 50_000.])
         reference = ideal_moist_mixture(*inputs, cold_content_j_m3=cold)
         result = ideal_moist_mixture(*inputs, cold_content_j_m3=cold, compile_equilibrium=True)
         for actual, expected in zip(result, reference, strict=True):
@@ -40,6 +40,8 @@ class MoistureEquilibriumTests(unittest.TestCase):
         self.assertGreater(condensate[4], 0.)
         self.assertAlmostEqual(frozen[4] / condensate[4], .5)
         self.assertGreater(frozen[5], 0.)
+        self.assertEqual(concentration[-1], 0.)
+        self.assertLess(temperature[-1], ambient)
 
     def test_prescribed_source_temperatures_reproduce_reference(self):
         flash = SimpleNamespace(vapor_temperature_k=40., saturation_temperature_k=22.)

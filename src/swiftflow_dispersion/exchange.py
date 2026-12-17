@@ -2,14 +2,18 @@
 
 import hashlib
 import json
+from math import isfinite, prod
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic, sleep
+from zipfile import ZIP_STORED
 
 import numpy as np
 
 from .receptors import _intervals, first_detection_window, first_order_response
 
 _DIAGNOSTIC_SCHEMA = "plumeswift-dt-diagnostics-1"
+_PREVIEW_FIELDS = ("h2_volpct_from_mean", "temperature_k")
 _MASS_FIELDS = {
     "supplied": "release_supplied_kg",
     "direct_vapor": "direct_vapor_kg",
@@ -25,6 +29,124 @@ _MASS_FIELDS = {
 def _sha256(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _latest_preview_members(fields):
+    return {f"latest_{name}": fields[name][-1] for name in _PREVIEW_FIELDS}
+
+
+def _read_last_volume(archive, name):
+    """Load one [z, y, x] C-order frame from a full field archive member."""
+    member = archive.zip.getinfo(f"{name}.npy")
+    with archive.zip.open(member) as stream:
+        version = np.lib.format.read_magic(stream)
+        if version == (1, 0):
+            shape, fortran, dtype = np.lib.format.read_array_header_1_0(stream)
+        elif version == (2, 0):
+            shape, fortran, dtype = np.lib.format.read_array_header_2_0(stream)
+        else:
+            return archive[name][-1].copy()
+        if fortran or len(shape) != 4 or shape[0] <= 0 or dtype.kind != "f":
+            return archive[name][-1].copy()
+        frame_bytes = prod(shape[1:]) * dtype.itemsize
+        header_bytes = stream.tell()
+        if header_bytes + shape[0] * frame_bytes != member.file_size:
+            raise ValueError(f"Field member size does not match its header: {name}")
+        skip = (shape[0] - 1) * frame_bytes
+        if member.compress_type == ZIP_STORED:
+            stream.seek(skip, 1)
+        else:
+            # Deflate is sequential. Bound the temporary output while discarding older frames.
+            while skip:
+                skipped = stream.read(min(skip, 256 * 1024))
+                if not skipped:
+                    raise ValueError(f"Truncated field before its latest frame: {name}")
+                skip -= len(skipped)
+        frame = np.empty(shape[1:], dtype=dtype)
+        if frame_bytes and stream.readinto(memoryview(frame).cast("B")) != frame_bytes:
+            raise ValueError(f"Truncated latest field member: {name}")
+        return frame
+
+
+def read_latest_field(source):
+    """Read the latest 3D field from a full archive or a standalone preview."""
+    with np.load(source, allow_pickle=False) as archive:
+        if not all(name in archive for name in (*_PREVIEW_FIELDS, "volume_above_4volpct_m3")):
+            raise ValueError("Expected a SwiftFlow field or preview NPZ")
+        standalone = "latest_field_schema_version" in archive
+        if standalone and archive["latest_field_schema_version"].item() != 1:
+            raise ValueError("Unsupported latest field preview version")
+        fields = {}
+        for name in _PREVIEW_FIELDS:
+            preview = f"latest_{name}"
+            if standalone:
+                fields[name] = archive[name]
+            else:
+                fields[name] = archive[preview] if preview in archive else _read_last_volume(archive, name)
+        fields.update({name: archive[name] for name in ("x", "y", "z", "solid")})
+        bounds = archive["time_bounds_s"]
+        volume = archive["volume_above_4volpct_m3"]
+        fields["time_bounds_s"] = bounds if standalone else bounds[-1]
+        fields["volume_above_4volpct_m3"] = float(volume if standalone else volume[-1])
+        fields["grid_x_bearing_deg"] = float(archive.get("grid_x_bearing_deg", 90.))
+    return fields
+
+
+def export_latest_field(source, destination, *, replace_timeout_s=0.25):
+    """Write a standalone preview and retry a briefly shared Windows destination.
+
+    replace_timeout_s bounds retries after the archive is staged. A value of
+    zero attempts publication once. An unsuccessful replacement leaves the
+    previous preview available.
+    """
+    if not isfinite(replace_timeout_s) or replace_timeout_s < 0.:
+        raise ValueError("Preview replacement timeout must be finite and nonnegative")
+    source, destination = Path(source), Path(destination)
+    if source.resolve() == destination.resolve() or (destination.exists() and source.samefile(destination)):
+        raise ValueError("The preview destination must differ from the field archive")
+    frame = read_latest_field(source)
+    with TemporaryDirectory(dir=destination.parent) as tmp:
+        staged = Path(tmp) / "preview.npz"
+        np.savez_compressed(staged, latest_field_schema_version=1, **frame)
+        deadline = monotonic() + replace_timeout_s
+        while True:
+            try:
+                staged.replace(destination)
+                break
+            except PermissionError as exc:
+                # The Windows runtime can report either access denied or a
+                # sharing violation when a reader has the old file open.
+                remaining = deadline - monotonic()
+                if getattr(exc, "winerror", None) not in (5, 32, 33) or remaining <= 0.:
+                    raise
+                sleep(min(0.01, remaining))
+
+
+def summarize_threshold_window(concentration_volpct, time_bounds_s, solid, *, threshold_volpct=4.):
+    """Return the union and per-cell duration of thresholded interval means.
+
+    The input has [time, z, y, x] order and contiguous time bounds. A saved
+    interval counts for its entire duration if its mean reaches the threshold.
+    The summary cannot resolve exceedances within a saved interval.
+    """
+    values = np.asarray(concentration_volpct)
+    bounds = _intervals(time_bounds_s)
+    solid = np.asarray(solid, dtype=bool)
+    if values.ndim != 4 or values.shape != (len(bounds), *solid.shape) or not len(bounds):
+        raise ValueError("Expected at least one concentration frame on the supplied 3D grid")
+    if not np.allclose(bounds[:-1, 1], bounds[1:, 0], rtol=0., atol=1e-9):
+        raise ValueError("Threshold summary requires contiguous saved intervals")
+    if not np.isfinite(threshold_volpct) or not 0. < threshold_volpct <= 100.:
+        raise ValueError("Expected a positive concentration threshold at most 100 vol%")
+    duration = np.zeros(solid.shape)
+    fluid = ~solid
+    for frame, seconds in zip(values, bounds[:, 1] - bounds[:, 0], strict=True):
+        known = frame[fluid]
+        if not np.isfinite(known).all() or (known < 0.).any() or (known > 100.).any():
+            raise ValueError("Fluid cells must contain known concentrations in vol%")
+        duration += ((frame >= threshold_volpct) & fluid) * seconds
+    return dict(time_bounds_s=np.array([bounds[0, 0], bounds[-1, 1]]),
+                threshold_volpct=float(threshold_volpct), ever=duration > 0., duration_s=duration)
 
 
 def _run_diagnostics(archive, case, summary, values, bounds, axes):
@@ -114,6 +236,8 @@ def export_diagnostic(source, destination, *, case=None, summary=None):
     if destination.exists():
         raise FileExistsError(destination)
     with np.load(source, allow_pickle=False) as archive:
+        if "latest_field_schema_version" in archive:
+            raise ValueError("Full field history is required for diagnostic exchange; use the preview NPZ directly")
         values = np.asarray(archive["h2_volpct_from_mean"], dtype="<f4")
         solid = archive["solid"]
         bounds = _intervals(archive["time_bounds_s"])

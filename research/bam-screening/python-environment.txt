@@ -1,0 +1,7 @@
+Windows-10-10.0.19045-SP0
+3.12.16 (main, Dec  8 2026, 22:33:02) [MSC v.1944 64 bit (AMD64)]
+numpy 2.4.6
+scipy 1.15.3
+numba 0.68.1
+CoolProp 8.0.0
+matplotlib 3.11.2

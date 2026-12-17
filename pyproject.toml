@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "swiftflow-dispersion"
-version = "0.1.0a3"
+version = "0.1.0a4"
 description = "Fast 3D gas dispersion around buildings, barriers, and industrial equipment"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -16,18 +16,20 @@ dependencies = ["numpy>=1.24", "scipy>=1.14"]
 [project.optional-dependencies]
 cryogenic = ["CoolProp>=7"]
 fast = ["numba>=0.60"]
+geometry = ["shapely>=2,<3"]
 visual = ["pyvista", "Pillow", "imageio[ffmpeg]"]
 test = ["pytest>=8"]
 
 [project.scripts]
 swiftflow-dispersion = "swiftflow_dispersion.__main__:main"
 swiftflow-dispersion-batch = "swiftflow_dispersion.batch:main"
+swiftflow-dispersion-ensemble = "swiftflow_dispersion.ensemble:main"
 swiftflow-dispersion-demo = "swiftflow_dispersion.demo:main"
 
 [project.urls]
 Repository = "https://github.com/lyullee/SwiftFlowDispersion"
 Issues = "https://github.com/lyullee/SwiftFlowDispersion/issues"
-Archive = "https://doi.org/10.5281/zenodo.25074645"
+"0.1.0a3 archive" = "https://doi.org/10.5281/zenodo.25074645"
 
 [tool.setuptools.packages.find]
 namespaces = false

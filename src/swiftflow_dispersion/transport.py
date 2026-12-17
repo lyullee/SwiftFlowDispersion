@@ -120,7 +120,7 @@ def run_face_wind(grid, wind, solid, *, source_cell_xyz, duration_s, output_inte
                                              compile_flux=compile_flux, advection=advection)
     result = _run(grid, step, max_rate, source_cell_xyz, rate_kg_s, release_end_s,
                   duration_s, output_interval_s, max_step_s, solid=solid,
-                  release_history=release_history)
+                  release_history=release_history, geometry=wind.geometry)
     result.concentration_kg_m3[:, solid] = np.nan
     return result
 
@@ -137,13 +137,16 @@ def run_face_wind_history(grid, wind_periods, solid, *, source_cell_xyz, duratio
     if (not len(ends) or not np.isfinite(ends).all() or ends[0] <= 0
             or np.any(np.diff(ends) <= 0) or ends[-1] < duration_s):
         raise ValueError("Wind periods must be increasing and cover the run")
+    geometry = wind_periods[0][1].geometry
+    if any(wind.geometry is not geometry for _, wind, _ in wind_periods):
+        raise ValueError("The wind history must share the same cut-cell geometry")
     operators, rates = zip(*(face_transport_operator(grid, wind, solid, diffusion,
                                                      compile_flux=compile_flux, advection=advection)
                              for _, wind, diffusion in wind_periods), strict=True)
     result = _run(grid, operators[0], max(rates), source_cell_xyz, None, None,
                   duration_s, output_interval_s, max_step_s, solid=solid,
                   release_history=release_history, wind_schedule=(ends, operators, rates),
-                  source_footprint=source_footprint)
+                  source_footprint=source_footprint, geometry=geometry)
     result.concentration_kg_m3[:, solid] = np.nan
     return result
 
@@ -179,7 +182,11 @@ def face_exchange_rates(grid, wind, solid, diffusivity_xyz_m2_s):
     mixing = (0., 0., 0.) if diffusivity_xyz_m2_s is None else diffusivity_xyz_m2_s
     if len(mixing) != 3:
         raise ValueError("Expected x,y,z diffusivity components")
-    for face, width, axis, coefficient in zip((wind.u, wind.v, wind.w), grid.spacing_m, (2, 1, 0), mixing):
+    geometry = wind.geometry
+    if geometry is not None and not np.array_equal(geometry.solid, solid):
+        raise ValueError("Solid mask must match the cut-cell volumes")
+    for component, (face, width, axis, coefficient) in enumerate(
+            zip((wind.u, wind.v, wind.w), grid.spacing_m, (2, 1, 0), mixing)):
         moving = np.moveaxis(face, axis, 0) / width
         obstacle = np.moveaxis(solid, axis, 0)
         if moving.shape != (obstacle.shape[0] + 1, *obstacle.shape[1:]) or not np.isfinite(moving).all():
@@ -190,8 +197,15 @@ def face_exchange_rates(grid, wind, solid, diffusivity_xyz_m2_s):
         positive, negative = np.maximum(moving, 0), np.maximum(-moving, 0)
         conductance = _diffusion_conductance(coefficient, obstacle, width, axis)
         if conductance is not None:
+            if geometry is not None:
+                conductance = conductance * np.moveaxis(geometry.open_xyz[component], axis, 0)[1:-1]
             positive[1:-1] += conductance
             negative[1:-1] += conductance
+        if geometry is not None:
+            fraction = np.moveaxis(geometry.fluid_fraction, axis, 0)
+            inverse = np.divide(1., fraction, out=np.zeros_like(fraction), where=fraction > 0.)
+            positive[1:] *= inverse
+            negative[:-1] *= inverse
         faces.append((axis, positive, negative))
         np.moveaxis(out_rate, axis, 0)[:] += positive[1:] + negative[:-1]
     return faces, out_rate
@@ -247,6 +261,8 @@ def face_transport_operator(grid, wind, solid, diffusivity_xyz_m2_s, *, compile_
     axes = set(implicit_diffusion_axes)
     if implicit_vertical_diffusion:
         axes.add("z")
+    if wind.geometry is not None and (axes or advection != "upwind"):
+        raise ValueError("Cut cells use explicit diffusive fluxes and first-order upwind transport")
     if axes and not compile_flux:
         raise ValueError("Implicit diffusion requires compiled transport")
     implicit_faces = []
@@ -266,7 +282,8 @@ def face_transport_operator(grid, wind, solid, diffusivity_xyz_m2_s, *, compile_
                 explicit[component] = 0.
         diffusivity_xyz_m2_s = explicit
     layer_profile = (_broadcast_advection_profile(grid, wind, solid, diffusivity_xyz_m2_s)
-                     if compile_flux and (use_remap or parallel_flux and advection == "upwind") else None)
+                     if wind.geometry is None and compile_flux
+                     and (use_remap or parallel_flux and advection == "upwind") else None)
     if layer_profile is None:
         faces, out_rate = face_exchange_rates(grid, wind, solid, diffusivity_xyz_m2_s)
         maximum_rate = float(out_rate.max())
@@ -348,7 +365,7 @@ def face_transport_operator(grid, wind, solid, diffusivity_xyz_m2_s, *, compile_
 
 def _run(grid, step, courant_rate, source_cell_xyz, rate_kg_s, release_end_s,
          duration_s, output_interval_s, max_step_s, *, solid=None, release_history=None,
-         wind_schedule=None, source_footprint=None):
+         wind_schedule=None, source_footprint=None, geometry=None):
     settings = [duration_s, output_interval_s, max_step_s]
     if not np.isfinite(settings).all() or min(settings) <= 0:
         raise ValueError("Invalid duration or step")
@@ -378,6 +395,8 @@ def _run(grid, step, courant_rate, source_cell_xyz, rate_kg_s, release_end_s,
     spacing = np.asarray(grid.spacing_m, dtype=float)
     max_step = min(max_step_s, 0.8 / courant_rate) if courant_rate else max_step_s
     volume = float(np.prod(spacing))
+    if geometry is not None:
+        volume = np.where(geometry.solid, 1., geometry.fluid_fraction * volume)
     endpoints = np.append(np.arange(output_interval_s, duration_s, output_interval_s), duration_s)
     starts = np.insert(endpoints[:-1], 0, 0.0)
     mass = np.zeros(grid.cells[::-1], dtype=float)

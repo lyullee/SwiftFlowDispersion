@@ -7,14 +7,17 @@ from scipy import sparse
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import cg
 
+from .cut_geometry import CutCellGeometry
+
 
 @dataclass(frozen=True)
 class FaceWind:
-    """Face-normal speeds, ordered by physical x, y, z axes."""
+    """Face-normal flux per full face area, ordered by physical axes."""
 
     u: np.ndarray
     v: np.ndarray
     w: np.ndarray
+    geometry: CutCellGeometry | None = None
 
     def centered(self):
         return np.stack(((self.u[..., :-1] + self.u[..., 1:]) / 2,
@@ -53,7 +56,7 @@ def inflow_field(grid, speed, from_deg, height, roughness, *, profile_only=False
                                                          (*grid.cells[::-1], 3)).copy()), direction
 
 
-def two_height_inflow_field(grid, lower, upper, roughness, *, profile_only=False):
+def two_height_inflow_field(grid, lower, upper, roughness, *, profile_only=False, lower_turn=False):
     """Interpolate measured horizontal wind vectors in log-height coordinates.
 
     Each observation is (height in m, speed in m/s, meteorological from angle).
@@ -76,6 +79,16 @@ def two_height_inflow_field(grid, lower, upper, roughness, *, profile_only=False
     adjustment = z / np.clip(z, *sample_heights)
     profile = (1. - fraction[:, None]) * velocity[0] + fraction[:, None] * velocity[1]
     profile *= adjustment[:, None]
+    if lower_turn:
+        # Preserve the neutral speed extrapolation. Continue measured turning
+        # in log height over at most one measured height interval.
+        turning = (angles[1] - angles[0] + np.pi) % (2. * np.pi) - np.pi
+        below = z < sample_heights[0]
+        offset = np.clip((z[below] - sample_heights[0]) / np.diff(sample_heights)[0], -1., 0.)
+        angle = angles[0] + offset * turning
+        profile[below, :2] = -(speeds[0] * adjustment[below])[:, None] * np.column_stack(
+            (np.sin(angle), np.cos(angle)),
+        )
     ambient = profile if profile_only else np.broadcast_to(profile[:, None, None, :], (*grid.cells[::-1], 3)).copy()
     return ambient, directions[0]
 
@@ -198,7 +211,7 @@ def seed_separated_wake(grid, ambient, direction, boxes):
     return seeded + increment / np.maximum(1, overlap)[..., None], fraction
 
 
-def obstacle_wind(grid, solid, ambient, direction, boxes, *, wake_model="deficit", stratified=False):
+def obstacle_wind(grid, solid, ambient, direction, boxes, *, wake_model="deficit", stratified=False, plan=None):
     """Build and project the selected obstacle wake on the fluid faces."""
     if wake_model not in ("deficit", "weighted_deficit", "roll", "separated", "projection_only"):
         raise ValueError(f"Unknown wind wake model: {wake_model}")
@@ -213,20 +226,103 @@ def obstacle_wind(grid, solid, ambient, direction, boxes, *, wake_model="deficit
                         np.broadcast_to(ambient[:, 1, None, None], (nz, ny + 1, nx)),
                         np.broadcast_to(0., (nz + 1, ny, nx)))
     if wake_model == "projection_only":
-        return project_wind(grid, solid, ambient, ambient)
+        return project_wind(grid, solid, ambient, ambient, plan=plan)
     if wake_model == "roll":
-        return project_wind(grid, solid, seed_recirculation(grid, ambient, direction, boxes), ambient)
+        return project_wind(grid, solid, seed_recirculation(grid, ambient, direction, boxes), ambient, plan=plan)
     if wake_model == "separated":
         seeded, fraction = seed_separated_wake(grid, ambient, direction, boxes)
-        return project_wind(grid, solid, seeded, ambient, correction_mobility=fraction**2)
+        return project_wind(grid, solid, seeded, ambient, correction_mobility=fraction**2, plan=plan)
     fraction = _wake_speed_fraction(grid, direction, boxes)
     # Penalize corrections relative to the retained speed scale in the wake.
     mobility = fraction**2 if wake_model == "weighted_deficit" and boxes else None
     return project_wind(grid, solid, ambient * fraction[..., None], ambient,
-                        correction_mobility=mobility)
+                        correction_mobility=mobility, plan=plan)
 
 
-def project_wind(grid, solid, cell_velocity, boundary_velocity, *, correction_mobility=None):
+@dataclass(frozen=True)
+class WindProjectionPlan:
+    cells: tuple
+    spacing_m: tuple
+    solid: np.ndarray
+    ids: np.ndarray
+    edges: tuple
+    matrix: sparse.csr_matrix
+    components: np.ndarray
+    preconditioner: sparse.csr_matrix
+    diagonal_slots: np.ndarray
+    edge_slots: tuple
+    anchors: np.ndarray
+
+
+def _fluid_ids(solid):
+    ids = np.full(solid.shape, -1, dtype=int)
+    count = np.count_nonzero(~solid)
+    if not count:
+        raise ValueError("No fluid cells")
+    ids[~solid] = np.arange(count)
+    return ids, count
+
+
+def _pressure_system(edges, spacing, count):
+    rows, columns, values = [], [], []
+    for (left, right, _, mobility), width in zip(edges, spacing, strict=True):
+        rows.extend((left, right, left, right))
+        columns.extend((left, right, right, left))
+        weight = np.broadcast_to(mobility / width**2, left.shape)
+        values.extend((weight, weight, -weight, -weight))
+    matrix = sparse.coo_matrix((np.concatenate(values), (np.concatenate(rows), np.concatenate(columns))),
+                               shape=(count, count)).tocsr()
+    _, labels = connected_components(matrix, directed=False)
+    anchors = np.unique(labels, return_index=True)[1]
+    pin = np.zeros(count)
+    pin[anchors] = 1
+    matrix += sparse.diags(pin, format="csr")
+    diagonal = sparse.diags(1 / matrix.diagonal(), format="csr")
+    return matrix, labels, diagonal
+
+
+def prepare_wind_projection(grid, solid):
+    """Prepare the flow topology and the pressure matrix pattern for a fixed geometry."""
+    solid = np.asarray(solid)
+    if solid.shape != grid.cells[::-1] or solid.dtype != np.bool_:
+        raise ValueError("Expected a Boolean solid mask matching the grid")
+    solid = solid.copy()
+    solid.flags.writeable = False
+    ids, count = _fluid_ids(solid)
+    edges = []
+    for axis in (2, 1, 0):
+        indices = np.moveaxis(ids, axis, 0)
+        active = (indices[:-1] >= 0) & (indices[1:] >= 0)
+        edges.append((indices[:-1][active], indices[1:][active], active, 1.))
+    matrix, components, prec = _pressure_system(edges, grid.spacing_m, count)
+    matrix.sort_indices()
+    row = np.repeat(np.arange(count, dtype=np.int64), np.diff(matrix.indptr))
+    positions = row * count + matrix.indices
+    diagonal = np.searchsorted(positions, np.arange(count, dtype=np.int64) * (count + 1))
+    edge_slots = tuple((np.searchsorted(positions, left.astype(np.int64) * count + right),
+                        np.searchsorted(positions, right.astype(np.int64) * count + left))
+                       for left, right, _, _ in edges)
+    anchors = np.unique(components, return_index=True)[1]
+    return WindProjectionPlan(tuple(grid.cells), tuple(grid.spacing_m), solid, ids, tuple(edges), matrix, components, prec,
+                              diagonal, edge_slots, anchors)
+
+
+def _refill_wind_projection(plan, edges):
+    count = plan.matrix.shape[0]
+    diagonal = np.zeros(count)
+    data = np.empty_like(plan.matrix.data)
+    for (left, right, _, mobility), (a, b), width in zip(edges, plan.edge_slots, plan.spacing_m, strict=True):
+        weight = mobility / width**2
+        data[a] = data[b] = -weight
+        diagonal += np.bincount(left, weights=weight, minlength=count)
+        diagonal += np.bincount(right, weights=weight, minlength=count)
+    diagonal[plan.anchors] += 1.
+    data[plan.diagonal_slots] = diagonal
+    matrix = sparse.csr_matrix((data, plan.matrix.indices, plan.matrix.indptr), shape=plan.matrix.shape)
+    return matrix, plan.components, sparse.diags(1. / diagonal, format="csr")
+
+
+def project_wind(grid, solid, cell_velocity, boundary_velocity, *, correction_mobility=None, geometry=None, plan=None):
     """Remove cell divergence while preserving the specified outer flux.
 
     The pressure correction is a graph Laplacian across fluid-fluid faces.
@@ -240,27 +336,37 @@ def project_wind(grid, solid, cell_velocity, boundary_velocity, *, correction_mo
         raise ValueError("Wind and mask must match the grid")
     if not np.isfinite(cell_velocity).all() or not np.isfinite(boundary_velocity).all():
         raise ValueError("Wind must be finite")
+    if plan is not None and (geometry is not None or plan.cells != tuple(grid.cells) or plan.spacing_m != tuple(grid.spacing_m)
+                             or not np.array_equal(plan.solid, solid)):
+        raise ValueError("Projection plan needs unchanged staircase geometry and grid")
+    if geometry is not None:
+        if not np.array_equal(geometry.solid, solid):
+            raise ValueError("Solid mask must match the cut-cell volumes")
+        if geometry.split_cells.any():
+            raise ValueError("Disconnected fluid pockets in a cut cell require a resolved connectivity layout")
     if correction_mobility is not None:
         correction_mobility = np.asarray(correction_mobility, dtype=float)
         if (correction_mobility.shape != shape or not np.isfinite(correction_mobility).all()
                 or np.any(correction_mobility <= 0)):
             raise ValueError("Correction mobilities must be finite, positive, and match the grid")
-    ids = np.full(shape, -1, dtype=int)
-    count = np.count_nonzero(~solid)
-    if not count:
-        raise ValueError("No fluid cells")
-    ids[~solid] = np.arange(count)
+    ids, count = _fluid_ids(solid) if plan is None else (plan.ids, plan.matrix.shape[0])
     faces, edges = [], []
     for component, axis in enumerate((2, 1, 0)):
         velocity = np.moveaxis(cell_velocity[..., component], axis, 0)
         boundary = np.moveaxis(boundary_velocity[..., component], axis, 0)
         indices = np.moveaxis(ids, axis, 0)
-        active = (indices[:-1] >= 0) & (indices[1:] >= 0)
+        active = ((indices[:-1] >= 0) & (indices[1:] >= 0) if plan is None else plan.edges[component][2])
+        area = None
+        if geometry is not None:
+            area = np.moveaxis(geometry.open_xyz[component], axis, 0)
+            active &= area[1:-1] > 0.
         face = np.zeros((velocity.shape[0] + 1, *velocity.shape[1:]))
         face[1:-1] = np.where(active, (velocity[:-1] + velocity[1:]) / 2, 0)
         if component != 2:
             face[0] = np.where(indices[0] >= 0, boundary[0], 0)
             face[-1] = np.where(indices[-1] >= 0, boundary[-1], 0)
+        if area is not None:
+            face *= area
         faces.append(np.moveaxis(face, 0, axis))
         mobility = 1.
         if correction_mobility is not None:
@@ -268,31 +374,29 @@ def project_wind(grid, solid, cell_velocity, boundary_velocity, *, correction_mo
             low, high = cells[:-1][active], cells[1:][active]
             smaller, larger = np.minimum(low, high), np.maximum(low, high)
             mobility = smaller / (0.5 + 0.5 * smaller / larger)
-        edges.append((indices[:-1][active], indices[1:][active], active, mobility))
+        if area is not None:
+            mobility = mobility * area[1:-1][active]
+        if plan is None:
+            edges.append((indices[:-1][active], indices[1:][active], active, mobility))
+        elif correction_mobility is not None:
+            left, right, _, _ = plan.edges[component]
+            edges.append((left, right, active, mobility))
     initial = divergence(FaceWind(*faces), grid.spacing_m)[~solid]
     if np.max(np.abs(initial)) <= 1e-12:
-        return FaceWind(*faces)
-    rows, columns, values = [], [], []
-    for (left, right, _, mobility), width in zip(edges, grid.spacing_m):
-        rows.extend((left, right, left, right))
-        columns.extend((left, right, right, left))
-        weight = np.broadcast_to(mobility / width**2, left.shape)
-        values.extend((weight, weight, -weight, -weight))
-    matrix = sparse.coo_matrix((np.concatenate(values),
-                               (np.concatenate(rows), np.concatenate(columns))),
-                               shape=(count, count)).tocsr()
-    components, labels = connected_components(matrix, directed=False)
+        return FaceWind(*faces, geometry)
+    if plan is None:
+        matrix, labels, diagonal = _pressure_system(edges, grid.spacing_m, count)
+    elif correction_mobility is not None:
+        matrix, labels, diagonal = _refill_wind_projection(plan, edges)
+    else:
+        edges = plan.edges
+        matrix, labels, diagonal = plan.matrix, plan.components, plan.preconditioner
     if np.max(np.abs(np.bincount(labels, weights=initial))) > 1e-8:
         raise ValueError("Prescribed boundary flux is unbalanced in a fluid region")
-    anchors = np.unique(labels, return_index=True)[1]
-    pin = np.zeros(count)
-    pin[anchors] = 1
-    matrix += sparse.diags(pin, format="csr")
-    diagonal = sparse.diags(1 / matrix.diagonal(), format="csr")
     potential, status = cg(matrix, -initial, M=diagonal, rtol=1e-9, atol=1e-11, maxiter=5000)
     if status != 0:
         raise RuntimeError(f"Wind projection did not converge (CG status {status})")
     for face, (left, right, active, mobility), width, axis in zip(faces, edges, grid.spacing_m, (2, 1, 0)):
         interior = np.moveaxis(face, axis, 0)[1:-1]
         interior[active] -= mobility * (potential[right] - potential[left]) / width
-    return FaceWind(*faces)
+    return FaceWind(*faces, geometry)

@@ -119,6 +119,10 @@ def ideal_moist_mixture(direct, pool, flash, ambient_k, pressure_pa, relative_hu
     hydrogen = direct + pool
     active = np.isfinite(hydrogen) & (direct >= 0) & (pool >= 0) & (hydrogen > 0)
     clear = (direct == 0) & (pool == 0)
+    if cold_content_j_m3 is not None:
+        cold_content = np.broadcast_to(cold_content_j_m3, hydrogen.shape)
+        active |= clear & np.isfinite(cold_content) & (cold_content > 0.)
+        clear &= ~active
     ambient_water = ambient_partial * M_WATER / (R * ambient_k)
     ambient_density = (pressure_pa - ambient_partial) * M_AIR / (R * ambient_k) + ambient_water
     outputs = [np.where(clear, value, np.nan) for value in
@@ -130,7 +134,7 @@ def ideal_moist_mixture(direct, pool, flash, ambient_k, pressure_pa, relative_hu
     cold = CP_H2 * ((ambient_k - flash.vapor_temperature_k) * direct[active]
                      + (ambient_k - flash.saturation_temperature_k) * pool[active])
     if cold_content_j_m3 is not None:
-        cold = np.broadcast_to(cold_content_j_m3, hydrogen.shape)[active]
+        cold = cold_content[active]
     ambient_vapor_enthalpy = VAPORIZATION_J_KG + CP_VAPOR * (ambient_k - TRIPLE_K)
     minimum_k = min(flash.vapor_temperature_k, flash.saturation_temperature_k)
     arguments = (h2, h2_moles, cold, ambient_k, pressure_pa, ambient_partial / pressure_pa,

@@ -1,0 +1,43 @@
+{
+  "flow": {
+    "wall_s": 48.61573770013638,
+    "cells": 54950,
+    "max_speed_m_s": 2.090463213620063
+  },
+  "scalar_batch_s": 0.8509750000666827,
+  "scalar_steps": 360,
+  "dt_s": 0.25,
+  "divergence_max_s_1": 1.30270000000543e-05,
+  "divergence_l1_m3_s": 0.010810862167152019,
+  "outflow_m3_s": 4795.649912237853,
+  "dt_cfl_max": 0.3192890500162109,
+  "sc_t": 0.7,
+  "results": [
+    {
+      "id": "w015_u10_end_q6492",
+      "wind_from_deg": 15,
+      "wind_ref_m_s": 1.0,
+      "position": [
+        77.0,
+        39.0,
+        0.5
+      ],
+      "position_id": "end",
+      "rate_kg_s": 0.06492,
+      "release_end_s": 45,
+      "run_end_s": 90,
+      "max_volume_m3": 108.0,
+      "probe_peaks_volpct": {
+        "bay_west": 0.018180816231392578,
+        "bay_middle": 0.9351105104114751,
+        "bay_east": 1.3053094495364708,
+        "bay_exit": 0.00027230557400484575,
+        "outer_walk": 4.179793469013444e-09,
+        "roof_level": 6.303031753169264e-05
+      },
+      "critical_probe": false,
+      "exceedance_probe_seconds": 0,
+      "mass_balance_kg": -1.3322676295501878e-15
+    }
+  ]
+}
