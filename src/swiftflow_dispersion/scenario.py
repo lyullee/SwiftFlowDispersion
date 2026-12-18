@@ -700,7 +700,7 @@ def _compact_point_weights(stencils, fluid):
     return np.asarray(columns, dtype=int), np.asarray(indices, dtype=int), np.asarray(weights)
 
 
-def run_hydrogen_case(case, output, *, profile=False, wind_plan=None, reuse_projection=True):
+def run_hydrogen_case(case, output, *, profile=False, wind_plan=None, reuse_projection=True, prepared_wind=None):
     """Read explicit vapor/pool source locations and write diagnostic fields."""
     started = perf_counter()
     compression = case.get("output_compression_level", 6)
@@ -732,8 +732,14 @@ def run_hydrogen_case(case, output, *, profile=False, wind_plan=None, reuse_proj
         raise ValueError("ambient.relative_humidity must be a fraction between 0 and 1")
     duration = case["duration_s"]
     weather = case["wind"]
-    periods = _weather_periods(grid, solid, boxes, weather, duration, case.get("neutral_mixing", False),
-                               wind_plan=wind_plan, reuse_projection=reuse_projection)
+    if prepared_wind is None:
+        periods = _weather_periods(grid, solid, boxes, weather, duration, case.get("neutral_mixing", False),
+                                   wind_plan=wind_plan, reuse_projection=reuse_projection)
+    else:
+        if wind_plan is not None:
+            raise ValueError("A prepared wind already supplies the projected face fluxes")
+        field, mixing = prepared_wind.for_case(case)
+        periods = [(duration, field, mixing)]
     _, field, mixing = periods[0]
     changing_weather = weather.get("periods") is not None
     mean_jet_crossflow = case.get("mean_jet_crossflow", False)

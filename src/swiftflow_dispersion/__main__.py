@@ -15,7 +15,17 @@ def main():
     parser.add_argument("--case", type=Path, help="Hydrogen scenario JSON")
     parser.add_argument("--exchange-dir", type=Path, help="Write a new digital-twin exchange directory")
     parser.add_argument("--profile", action="store_true", help="Report phase timings for a hydrogen case")
+    wind_options = parser.add_mutually_exclusive_group()
+    wind_options.add_argument("--wind-cache", type=Path, help="Load a compatible stationary face wind")
+    wind_options.add_argument("--save-wind-cache", type=Path, help="Build and store the case's stationary face wind")
     args = parser.parse_args()
+    if args.case is None and (args.wind_cache is not None or args.save_wind_cache is not None):
+        parser.error("Wind cache options require --case")
+    cache_path = args.wind_cache or args.save_wind_cache
+    if cache_path is not None and cache_path.resolve() in {args.output.resolve(), args.case.resolve()}:
+        parser.error("The cache path must differ from the scenario and output paths")
+    if args.save_wind_cache is not None and args.save_wind_cache.exists():
+        parser.error("--save-wind-cache requires a new file")
     if args.profile and args.case is None:
         parser.error("--profile requires --case")
     if args.exchange_dir is not None and args.case is None:
@@ -28,7 +38,16 @@ def main():
         case = json.loads(args.case.read_text(encoding="utf-8"))
         if args.exchange_dir is not None and case.get("output_mode") == "latest":
             parser.error("--exchange-dir requires the full field history; latest NPZ is already a standalone preview")
-        summary = run_hydrogen_case(case, args.output, profile=args.profile)
+        wind = None
+        if cache_path is not None:
+            from .wind_library import PreparedWind
+
+            if args.wind_cache is not None:
+                wind = PreparedWind.load(cache_path, case)
+            else:
+                wind = PreparedWind.build(case)
+                wind.save(cache_path)
+        summary = run_hydrogen_case(case, args.output, profile=args.profile, prepared_wind=wind)
         if args.exchange_dir is not None:
             from .exchange import export_diagnostic
 

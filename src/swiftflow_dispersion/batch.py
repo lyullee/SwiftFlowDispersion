@@ -3,6 +3,7 @@
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 import json
+from functools import lru_cache
 from multiprocessing import get_context
 from pathlib import Path
 import re
@@ -22,8 +23,8 @@ def _load_cases(manifest):
     cases = {}
     seen = set()
     for entry in entries:
-        if not isinstance(entry, dict) or entry.keys() != {"id", "input"}:
-            raise ValueError("Each batch entry requires id and input")
+        if not isinstance(entry, dict) or entry.keys() not in ({"id", "input"}, {"id", "input", "wind_cache"}):
+            raise ValueError("Each entry requires id and input, with optional wind_cache")
         name, filename = entry["id"], entry["input"]
         if (not isinstance(name, str) or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", name) is None
                 or name.casefold() in seen):
@@ -33,17 +34,34 @@ def _load_cases(manifest):
         case = json.loads((manifest.parent / filename).read_text(encoding="utf-8-sig"))
         if not isinstance(case, dict):
             raise ValueError(f"Case {name!r} must be a JSON object")
-        cases[name] = case
+        path = entry.get("wind_cache")
+        if "wind_cache" in entry and (not isinstance(path, str) or not path):
+            raise ValueError(f"Case {name!r} needs a wind cache file path")
+        cases[name] = (case, (manifest.parent / path).resolve() if path is not None else None)
         seen.add(name.casefold())
     return cases
 
 
-def _run_case(directory, case, export, profile):
+@lru_cache(maxsize=4)
+def _load_wind(path, key):
+    from .wind_library import PreparedWind
+
+    cells, spacing, boxes, weather, neutral_mixing = json.loads(key)
+    return PreparedWind.load(path, dict(cells=cells, spacing_m=spacing, boxes=boxes,
+                                        wind=weather, neutral_mixing=neutral_mixing))
+
+
+def _run_case(directory, case, export, profile, cache_path):
     from .scenario import run_hydrogen_case
 
     directory.mkdir()
     _write_json(directory / "case.json", case)
-    summary = run_hydrogen_case(case, directory / "field.npz", profile=profile)
+    wind = None
+    if cache_path is not None:
+        from .wind_library import _key
+
+        wind = _load_wind(cache_path, _key(case))
+    summary = run_hydrogen_case(case, directory / "field.npz", profile=profile, prepared_wind=wind)
     timings = {}
     if export:
         from .exchange import export_diagnostic
@@ -74,8 +92,8 @@ def run_batch(manifest, destination, *, workers=1, export=False, profile=False):
         output = Path(stage) / "results"
         output.mkdir()
         with ProcessPoolExecutor(max_workers=process_count, mp_context=get_context("spawn")) as pool:
-            jobs = {name: pool.submit(_run_case, output / f"case-{name}", case, export, profile)
-                    for name, case in cases.items()}
+            jobs = {name: pool.submit(_run_case, output / f"case-{name}", case, export, profile, cache_path)
+                    for name, (case, cache_path) in cases.items()}
             rows = {name: dict(directory=f"case-{name}", timings_s=job.result())
                     for name, job in jobs.items()}
         report = dict(workers=process_count, case_count=len(cases), exchange=export, cases=rows,

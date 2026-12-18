@@ -31,8 +31,8 @@ def put(path,text):
     path.write_text(header(path.name)+text,encoding="ascii")
 
 
-def blockmesh(directory):
-    axes=([0,24,74,98],[0,12,26,50,64,80],[0,11,30])
+def blockmesh(directory, *, spacing=SPACING, top=SIZE[2]):
+    axes=([0,24,74,98],[0,12,26,50,64,80],[0,11,top])
     vertices=[]
     def idx(i,j,k): return (k*6+j)*4+i
     for z in axes[2]:
@@ -52,7 +52,7 @@ def blockmesh(directory):
                 if not valid(i,j,k): continue
                 section=(idx(i,j,k),idx(i+1,j,k),idx(i+1,j+1,k),idx(i,j+1,k),
                          idx(i,j,k+1),idx(i+1,j,k+1),idx(i+1,j+1,k+1),idx(i,j+1,k+1))
-                size=[round((a[q+1]-a[q])/d) for a,q,d in zip(axes,(i,j,k),SPACING,strict=True)]
+                size=[round((a[q+1]-a[q])/d) for a,q,d in zip(axes,(i,j,k),spacing,strict=True)]
                 blocks.append("hex "+entry(section)+" "+entry(size)+" simpleGrading (1 1 1)")
                 for face,offset,name in zip(fidx,pos,NAMES,strict=False):
                     p,q,r=(i+offset[0],j+offset[1],k+offset[2])
@@ -82,10 +82,10 @@ timeFormat general; timePrecision 8; runTimeModifiable false;
 """)
 
 
-def make_wind(directory,direction,speed):
+def make_wind(directory,direction,speed, *, spacing=SPACING, top=SIZE[2]):
     for name in ("0","constant","system"):
         (directory/name).mkdir(parents=True,exist_ok=True)
-    blockmesh(directory)
+    blockmesh(directory, spacing=spacing, top=top)
     # BAM local +x is north, local +y is west.
     az=math.radians(direction)
     u=-speed*math.cos(az)

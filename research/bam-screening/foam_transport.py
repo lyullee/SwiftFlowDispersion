@@ -88,9 +88,13 @@ def carrier(directory,sc=SC):
                         dt_cfl_max=float(.75*V/diag.max()),sc_t=sc)
 
 
-def discretized(op,diag,source,exits,supplying,*,cfl=.65,max_dt=.25):
+def discretized(op,diag,source,exits,supplying,*,cfl=.65,max_dt=.25,ends_s=None):
     """Return identical bin averages and verify the conservative mass ledger."""
     high=source.copy()
+    ends=np.full(high.shape[-1],END_SECONDS) if ends_s is None else np.asarray(ends_s)
+    if (ends.shape!=(high.shape[-1],) or not np.isfinite(ends).all()
+            or np.any((ends<=0.)| (ends>LIMIT_SECONDS) | (ends % OUTPUT_SECONDS != 0.))):
+        raise ValueError("Release times must be positive output-window boundaries")
     n=max(1,int(math.ceil(OUTPUT_SECONDS/(min(max_dt,cfl/diag.max())))))
     step=OUTPUT_SECONDS/n
     current=np.zeros_like(high)
@@ -99,7 +103,7 @@ def discretized(op,diag,source,exits,supplying,*,cfl=.65,max_dt=.25):
     dose=np.zeros_like(escaped)
     prepared=op*step
     for bin_time in range(0,LIMIT_SECONDS,OUTPUT_SECONDS):
-        emission=high if bin_time<END_SECONDS else np.zeros_like(high)
+        emission=high*(bin_time<ends)
         dose+=OUTPUT_SECONDS*emission.sum(axis=0)*V
         mean=np.zeros_like(high)
         for _ in range(n):
@@ -111,7 +115,7 @@ def discretized(op,diag,source,exits,supplying,*,cfl=.65,max_dt=.25):
     answer=np.stack(bins)
     assert answer.min()>-1.e-11
     residual=(current.sum(axis=0)*V+escaped-dose)
-    np.testing.assert_allclose(dose,np.asarray(supplying)*END_SECONDS,atol=1.e-9,rtol=0.)
+    np.testing.assert_allclose(dose,np.asarray(supplying)*ends,atol=1.e-9,rtol=0.)
     np.testing.assert_allclose(residual,0.,atol=1.e-8,rtol=0.)
     return answer,step,residual
 
