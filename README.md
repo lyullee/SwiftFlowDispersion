@@ -4,7 +4,7 @@
 
 SwiftFlow Dispersion calculates time-resolved hydrogen concentration on a Cartesian grid. The Python engine combines obstacle-aware diagnostic winds, conservative finite-volume transport, and optional cryogenic source physics. It can report concentrations at receptors or export a gridded field for a digital twin. The current research alpha focuses on hydrogen and liquid hydrogen (LH₂) scenarios. The first source archive used the name GasDispersion3D. See the [original version](https://doi.org/10.5281/zenodo.25074365) for historical citations.
 
-[GitHub research alpha v0.1.0a4](https://github.com/lyullee/SwiftFlowDispersion/releases/tag/v0.1.0a4) · [PyPI v0.1.0a4](https://pypi.org/project/swiftflow-dispersion/0.1.0a4/) · [Zenodo archive](https://doi.org/10.5281/zenodo.25074645) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/SwiftFlowDispersion/issues)
+[GitHub research alpha v0.1.0a4](https://github.com/lyullee/SwiftFlowDispersion/releases/tag/v0.1.0a4) · [PyPI v0.1.0a4](https://pypi.org/project/swiftflow-dispersion/0.1.0a4/) · [Zenodo v0.1.0a4](https://doi.org/10.5281/zenodo.25386937) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/SwiftFlowDispersion/issues)
 
 [![Animated comparison of six synthetic LH₂ dispersion scenarios](docs/media/dispersion-preview.gif)](docs/media/overview.mp4)
 
@@ -25,6 +25,8 @@ Each panel shows a different synthetic layout under the same release and wind. R
 ## Facility screening study
 
 The v0.1.0a4 research alpha archives the Python engine used for the BAM outdoor two-building screening study. The study used 96 SwiftFlow cold-vapor cases and 24 matched-input passive transport cases with an OpenFOAM RANS reference. Keeping only the upper third retained 6 of 8 reference-priority cases and missed the sole nominal virtual-probe exceedance. Keeping the upper two thirds retained all 8 and that exceedance. All six reference wind solutions were still required by that policy. The matched reference comparison concerns isothermal gas transport.
+
+For citations, use the version-specific DOI for the software release you used. [v0.1.0a4 archive](https://doi.org/10.5281/zenodo.25386937) · [v0.1.0a3 archive](https://doi.org/10.5281/zenodo.25074645) · [All Zenodo versions](https://doi.org/10.5281/zenodo.25074364)
 
 [Study methods and case outputs](research/bam-screening/README.md) · [24-case comparison](research/bam-screening/scenario_comparison.csv) · [3D snapshot](research/bam-screening/bam_3d_matched_window.png) · [Interactive 3D viewer download](https://github.com/lyullee/SwiftFlowDispersion/releases/download/v0.1.0a4/bam_3d_interactive.html)
 
