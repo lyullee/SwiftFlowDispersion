@@ -4,7 +4,7 @@
 
 SwiftFlow Dispersion calculates time-resolved hydrogen concentration on a Cartesian grid. The Python engine combines obstacle-aware diagnostic winds, conservative finite-volume transport, and optional cryogenic source physics. It can report concentrations at receptors or export a gridded field for a digital twin. The current research alpha focuses on hydrogen and liquid hydrogen (LH₂) scenarios. The first source archive used the name GasDispersion3D. See the [original version](https://doi.org/10.5281/zenodo.25074365) for historical citations.
 
-[GitHub research alpha v0.1.0a4](https://github.com/lyullee/SwiftFlowDispersion/releases/tag/v0.1.0a4) · [PyPI v0.1.0a3](https://pypi.org/project/swiftflow-dispersion/0.1.0a3/) · [Zenodo archive](https://doi.org/10.5281/zenodo.25074645) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/SwiftFlowDispersion/issues)
+[GitHub research alpha v0.1.0a4](https://github.com/lyullee/SwiftFlowDispersion/releases/tag/v0.1.0a4) · [PyPI v0.1.0a4](https://pypi.org/project/swiftflow-dispersion/0.1.0a4/) · [Zenodo archive](https://doi.org/10.5281/zenodo.25074645) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/SwiftFlowDispersion/issues)
 
 [![Animated comparison of six synthetic LH₂ dispersion scenarios](docs/media/dispersion-preview.gif)](docs/media/overview.mp4)
 
@@ -52,10 +52,10 @@ python -m venv .venv
 source .venv/bin/activate
 ~~~
 
-Install the published v0.1.0a3 distribution and its example dependencies from PyPI. The smoke case runs without an input file and writes a passive scalar test field.
+Install the published v0.1.0a4 distribution and its example dependencies from PyPI. The smoke case runs without an input file and writes a passive scalar test field.
 
 ~~~shell
-python -m pip install "swiftflow-dispersion[cryogenic,fast,visual]==0.1.0a3"
+python -m pip install "swiftflow-dispersion[cryogenic,fast,visual]==0.1.0a4"
 swiftflow-dispersion --help
 swiftflow-dispersion smoke.npz
 ~~~
@@ -95,7 +95,7 @@ The batch runs a single barrier, offset double barriers, a standalone building, 
 
 `--workers 5` runs up to five independent cases concurrently. Set it to one to run cases sequentially. Both views use the same computed fields. For development, clone the repository and run `python -m pip install -e ".[cryogenic,fast,visual,test]"`.
 
-Version 0.1.0a3 was verified from the public PyPI wheel in a clean Windows x64 environment with Python 3.12. The basic LH₂ example produced 14 one-second fields and a peak volume of 34.5 m³ at or above 4 vol%. The six obstacle cases reproduced all [reference peak volumes](examples/obstacles/case-metrics.json) and generated 14 playable MP4s and 14 PNGs. [Publishing run](https://github.com/lyullee/SwiftFlowDispersion/actions/runs/48681321345)
+Version 0.1.0a4 was verified from the public PyPI wheel in a clean Windows x64 environment with Python 3.12. The basic LH₂ example produced 14 one-second fields and a peak volume of 34.5 m³ at or above 4 vol%. The six obstacle cases reproduced the bundled reference peak volumes and generated 14 playable MP4s and 14 PNGs. [Reference peak volumes](examples/obstacles/case-metrics.json) · [Publishing run](https://github.com/lyullee/SwiftFlowDispersion/actions/runs/50311406974)
 
 ## Run your own case
 
