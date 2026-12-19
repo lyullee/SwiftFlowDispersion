@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.1.0a5
+
+- Adds optional stationary face-wind caches to the single-case CLI, batch manifests, and Python API.
+- Adds facility exposure screening with receptor peaks, duration above the threshold, cloud volume, and ensemble disagreement.
+- Publishes BAM timing for 360 equal-input isothermal cases, a 24-case wind and mixing comparison, and cold-release results from BAM Trial 5 and FFI 1 and 3.
+
+[Wind reuse guide](docs/FACILITY_WIND_REUSE.md) | [Reproducible benchmark and figures](research/bam-screening/facility-reuse)
+
 ## 0.1.0a4
 
 This GitHub prerelease fixes the source revision used in the BAM outdoor facility screening pilot. The separately published 0.1.0a3 distribution and archive remain available from PyPI and Zenodo.

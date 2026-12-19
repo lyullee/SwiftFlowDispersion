@@ -1,0 +1,13 @@
+{
+  "case_count": 360,
+  "basis_count": 60,
+  "max_field_difference_volpct": 9.936061895385536e-14,
+  "worst_mass_residual_kg": 2.9665159217984183e-13,
+  "timings": {
+    "load_and_operator_s": 0.3625530998688191,
+    "direct_numerical_s": 210.87366700009443,
+    "basis_numerical_s": 37.50499669997953,
+    "scaling_and_metrics_s": 29.415453999768943
+  },
+  "wind_cache_mb": 14.742283
+}

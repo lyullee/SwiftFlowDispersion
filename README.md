@@ -4,7 +4,7 @@
 
 SwiftFlow Dispersion calculates time-resolved hydrogen concentration on a Cartesian grid. The Python engine combines obstacle-aware diagnostic winds, conservative finite-volume transport, and optional cryogenic source physics. It can report concentrations at receptors or export a gridded field for a digital twin. The current research alpha focuses on hydrogen and liquid hydrogen (LH₂) scenarios. The first source archive used the name GasDispersion3D. See the [original version](https://doi.org/10.5281/zenodo.25074365) for historical citations.
 
-[GitHub research alpha v0.1.0a4](https://github.com/lyullee/SwiftFlowDispersion/releases/tag/v0.1.0a4) · [PyPI v0.1.0a4](https://pypi.org/project/swiftflow-dispersion/0.1.0a4/) · [Zenodo v0.1.0a4](https://doi.org/10.5281/zenodo.25386937) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/SwiftFlowDispersion/issues)
+[GitHub research alpha v0.1.0a5](https://github.com/lyullee/SwiftFlowDispersion/releases/tag/v0.1.0a5) · [PyPI v0.1.0a4](https://pypi.org/project/swiftflow-dispersion/0.1.0a4/) · [Zenodo v0.1.0a4](https://doi.org/10.5281/zenodo.25386937) · [Examples](examples/obstacles) · [Model and file guide](docs/USER_GUIDE.md) · [Validation and scope](docs/VALIDATION.md) · [Issue tracker](https://github.com/lyullee/SwiftFlowDispersion/issues)
 
 [![Animated comparison of six synthetic LH₂ dispersion scenarios](docs/media/dispersion-preview.gif)](docs/media/overview.mp4)
 
@@ -24,15 +24,57 @@ Each panel shows a different synthetic layout under the same release and wind. R
 
 ## Facility screening study
 
+### Reuse a facility wind and prioritize equipment exposure
+
+Version 0.1.0a5 stores stationary Cartesian face winds and optional scalar diffusivity in an NPZ cache. Reuse the cache when the mesh, obstacle boxes, and weather match. Vary the release location, rate, duration, or receptor layout independently.
+
+~~~shell
+swiftflow-dispersion first.npz --case initial.json --save-wind-cache facility-wind.npz
+swiftflow-dispersion another.npz --case another-release.json --wind-cache facility-wind.npz
+~~~
+
+Use an optional `wind_cache` path in each batch manifest entry. Paths are relative to the manifest, and each worker can reuse a previously loaded cache.
+
+~~~json
+[
+  {"id": "release-a", "input": "initial.json", "wind_cache": "facility-wind.npz"},
+  {"id": "release-b", "input": "another-release.json", "wind_cache": "facility-wind.npz"}
+]
+~~~
+
+~~~shell
+swiftflow-dispersion-batch facility-cases.json facility-results --workers 5 --profile
+python examples/facility_wind_reuse.py facility-demo
+~~~
+
+The Python example runs two bundled LH₂ releases with one prepared wind. It passes the NPZ time bounds, per-window 4 vol% cloud volumes, and point-receptor concentrations to `exposure_summary` and `screen_exposures`. The selection keeps cases with a receptor exceedance, an undefined concentration, or disagreement across ensemble members. It fills the remaining budget by maximum cloud volume, using duration and peak concentration to break ties. The budget expands if more cases require review. [Wind cache API, array shapes, and CFD import](docs/FACILITY_WIND_REUSE.md) · [Runnable Python example](examples/facility_wind_reuse.py)
+
+### 360-case timing and screening accuracy
+
+| BAM passive isothermal workload | Time |
+| --- | ---: |
+| Run all 360 transports directly with the six winds available | 210.87 s |
+| Load cached winds, compute 60 basis transports, and scale and score 360 cases | 67.28 s |
+
+The measured reuse path was **3.13× faster**. All 360 maximum 4 vol% volumes and per-receptor exceedance durations matched. The largest concentration difference was 9.94 × 10⁻¹⁴ vol%p. The direct timing excludes post-processing. The separate initial preparation cost was 267.41 task-seconds for the six RANS winds. Rate scaling applies to passive isothermal transport with the same wind, diffusivity, source location and time profile.
+
+In the matched 24-case subset, the two-wind, equipment-aware policy retained **8/8** nominal top-volume cases and **1/1** probe exceedance when selecting eight cases. The baseline retained 6/8 and 0/1. Seven reference cases were strictly above the nominal volume cutoff and all seven were retained. The recovered probe reached 3.36–4.58 vol% across the tested turbulent Schmidt numbers. [Methods, raw timing and 360 scenario summaries](research/bam-screening/facility-reuse)
+
+### Liquid hydrogen validation
+
+BAM Trial 5 provides 199 matched five-second receptor windows from a reconstructed two-building release. At the 000° site-axis interpretation, RANS wind with buoyant drift increased detections from 6/25 to 9/25 and false positives from 15/174 to 29/174. The published FLACS result detected 24/25. Both tested RANS configurations missed the observed exceedances at the alternate 330° site-axis interpretation. For the FFI 1 and 3 downward releases, buoyant drift reduced the observed mean-concentration RMSE from **0.498 to 0.127** and **2.052 to 0.531 vol%p**, respectively. These comparisons support retaining cryogenic coupling for those regimes. Cold-plume and threshold results remain sensitive to the flow and release assumptions. [Trial 5 and FFI results, sources, and limits](research/bam-screening/facility-reuse#cryogenic-comparisons)
+
+![BAM Trial 5 at 82.5 seconds with and without buoyant drift for two site-axis interpretations](research/bam-screening/facility-reuse/trial5_3d_clouds.png)
+
+[3D figure PDF](research/bam-screening/facility-reuse/trial5_3d_clouds.pdf) · [BAM receptor time series](research/bam-screening/facility-reuse/trial5_cold.png)
+
+### Earlier BAM screening study
+
 The v0.1.0a4 research alpha archives the Python engine used for the BAM outdoor two-building screening study. The study used 96 SwiftFlow cold-vapor cases and 24 matched-input passive transport cases with an OpenFOAM RANS reference. Keeping only the upper third retained 6 of 8 reference-priority cases and missed the sole nominal virtual-probe exceedance. Keeping the upper two thirds retained all 8 and that exceedance. All six reference wind solutions were still required by that policy. The matched reference comparison concerns isothermal gas transport.
 
 For citations, use the version-specific DOI for the software release you used. [v0.1.0a4 archive](https://doi.org/10.5281/zenodo.25386937) · [v0.1.0a3 archive](https://doi.org/10.5281/zenodo.25074645) · [All Zenodo versions](https://doi.org/10.5281/zenodo.25074364)
 
 [Study methods and case outputs](research/bam-screening/README.md) · [24-case comparison](research/bam-screening/scenario_comparison.csv) · [3D snapshot](research/bam-screening/bam_3d_matched_window.png) · [Interactive 3D viewer download](https://github.com/lyullee/SwiftFlowDispersion/releases/download/v0.1.0a4/bam_3d_interactive.html)
-
-To install the GitHub research alpha from its source tag, use:
-
-    python -m pip install "swiftflow-dispersion[cryogenic,fast,geometry] @ git+https://github.com/lyullee/SwiftFlowDispersion.git@v0.1.0a4"
 
 ## Install and check the command
 
@@ -54,7 +96,13 @@ python -m venv .venv
 source .venv/bin/activate
 ~~~
 
-Install the published v0.1.0a4 distribution and its example dependencies from PyPI. The smoke case runs without an input file and writes a passive scalar test field.
+Install v0.1.0a5 from the GitHub tag for wind reuse and equipment exposure screening.
+
+~~~shell
+python -m pip install "swiftflow-dispersion[cryogenic,fast,geometry,visual] @ git+https://github.com/lyullee/SwiftFlowDispersion.git@v0.1.0a5"
+~~~
+
+Use the published v0.1.0a4 distribution for the PyPI quick start. The smoke case runs without an input file and writes a passive scalar test field.
 
 ~~~shell
 python -m pip install "swiftflow-dispersion[cryogenic,fast,visual]==0.1.0a4"
