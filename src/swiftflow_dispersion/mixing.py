@@ -5,19 +5,19 @@ import numpy as np
 
 def neutral_surface_diffusivity(grid, speed_m_s, reference_height_m, roughness_m, *,
                                 schmidt=1.0, horizontal_ratio=1.0, horizontal_at_reference=None,
-                                compact_horizontal=False):
+                                compact_horizontal=False, height_offset_m=0.):
     """Return x,y,z cell diffusivities for a flat, neutral surface layer.
 
     Kz = kappa*u_star*z/Sc follows the neutral surface-layer scaling. The
     horizontal ratio is a separate modeling assumption, especially in a wake.
     """
-    inputs = (speed_m_s, reference_height_m, roughness_m, schmidt, horizontal_ratio)
+    inputs = (speed_m_s, reference_height_m, roughness_m, schmidt, horizontal_ratio, height_offset_m)
     if (not np.isfinite(inputs).all() or min(reference_height_m, roughness_m, schmidt) <= 0
-            or min(speed_m_s, horizontal_ratio) < 0):
+            or min(speed_m_s, horizontal_ratio, height_offset_m) < 0):
         raise ValueError("Invalid neutral mixing inputs")
     kappa = 0.4
     friction_speed = kappa * speed_m_s / np.log1p(reference_height_m / roughness_m)
-    z = grid.centers_xyz_m[2]
+    z = grid.centers_xyz_m[2] + height_offset_m
     layers = (kappa * friction_speed / schmidt * z)[:, None, None]
     vertical = np.broadcast_to(layers, grid.cells[::-1])
     if horizontal_at_reference is not None:

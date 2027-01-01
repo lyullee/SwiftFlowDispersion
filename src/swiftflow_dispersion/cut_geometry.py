@@ -138,6 +138,21 @@ def rasterize_prisms(grid, prisms=(), *, boxes=()):
                            split_cells, tuple(slabs))
 
 
+def binary_cut_geometry(grid, solid):
+    """Represent a Boolean Cartesian mask with exact open faces."""
+    if solid.shape != grid.cells[::-1] or solid.dtype != np.bool_:
+        raise ValueError("Solid mask must be boolean and match the grid")
+    openings = []
+    for axis in (2, 1, 0):
+        fluid = np.moveaxis(~solid, axis, 0)
+        face = np.empty((fluid.shape[0] + 1, *fluid.shape[1:]))
+        face[0] = fluid[0]
+        face[-1] = fluid[-1]
+        face[1:-1] = fluid[:-1] & fluid[1:]
+        openings.append(np.moveaxis(face, 0, axis))
+    return CutCellGeometry((~solid).astype(float), tuple(openings), np.zeros_like(solid))
+
+
 def staircase_geometry(grid, geometry):
     """Use cell-center occupancy for a geometry-only comparison."""
     from shapely import intersects_xy
@@ -147,12 +162,5 @@ def staircase_geometry(grid, geometry):
     for layer, lo, hi, obstacles in geometry.slabs:
         if lo <= z[layer] <= hi:
             solid[layer] |= intersects_xy(obstacles, x[None, :], y[:, None])
-    openings = []
-    for axis in (2, 1, 0):
-        fluid = np.moveaxis(~solid, axis, 0)
-        face = np.empty((fluid.shape[0] + 1, *fluid.shape[1:]))
-        face[0] = fluid[0]
-        face[-1] = fluid[-1]
-        face[1:-1] = fluid[:-1] & fluid[1:]
-        openings.append(np.moveaxis(face, 0, axis))
-    return CutCellGeometry((~solid).astype(float), tuple(openings), np.zeros_like(solid), geometry.slabs)
+    binary = binary_cut_geometry(grid, solid)
+    return CutCellGeometry(binary.fluid_fraction, binary.open_xyz, binary.split_cells, geometry.slabs)

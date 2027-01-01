@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "swiftflow-dispersion"
-version = "0.1.0a5"
+version = "0.1.0a6.dev0"
 description = "Fast 3D gas dispersion around buildings, barriers, and industrial equipment"
 readme = "README.md"
 requires-python = ">=3.11"

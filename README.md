@@ -12,6 +12,7 @@ SwiftFlow Dispersion calculates time-resolved hydrogen concentration on a Cartes
 
 Each panel shows a different synthetic layout under the same release and wind. Read the colored surfaces as hydrogen concentration levels. The red surface is the 4 vol% contour. The volume displayed on each panel counts grid cells whose one-second mean concentration meets or exceeds that level.
 
+- [Run a refined hydrogen case](#run-a-refined-hydrogen-case)
 - [Facility screening study](#facility-screening-study)
 - [Install and check the command](#install-and-check-the-command)
 - [Run the synthetic LH₂ example](#run-the-synthetic-lh2-example)
@@ -21,6 +22,23 @@ Each panel shows a different synthetic layout under the same release and wind. R
 - [Use the Python API](#use-the-python-api)
 - [Validation and model scope](#validation-and-model-scope)
 - [License and citation](#license-and-citation)
+
+## Run a refined hydrogen case
+
+Use the code in this checkout for local time stepping. The tagged alpha and PyPI
+commands below refer to earlier releases. From the repository root in a new
+Python 3.11+ environment, run this **synthetic** two-second case:
+
+~~~shell
+python -m pip install -e ".[geometry,fast]"
+swiftflow-dispersion refined-demo.npz --case src/swiftflow_dispersion/demo_data/refined_vapor.json --profile
+~~~
+
+The example turns the wind, briefly increases the vapor release, then shuts it
+off. The JSON summary reports threshold events. The NPZ stores instantaneous
+cloud metrics separately from interval-mean fields.
+
+[JSON and Python guide](docs/REFINED_TRANSPORT.md) · [Box056 timing and numerical checks](docs/BOX056_RESULTS.md) · [한국어 안내](docs/QUICKSTART.ko.md)
 
 ## Facility screening study
 
@@ -143,7 +161,7 @@ Open `demo-output/media/overview.mp4` or `demo-output/media/overview-side.mp4`. 
 
 The batch runs a single barrier, offset double barriers, a standalone building, a service corridor, a three-sided yard, and staggered equipment blocks. All six examples use a 64 × 48 × 36 grid, cells of 1 × 1 × 0.75 m, a 4 m/s westerly reference wind at 10 m, and a 0.35 kg/s downward release lasting 16 s. Each example simulates 30 s. The renderer plays those 30 s in about ten seconds. PyVista uses an off-screen VTK backend and requires a compatible graphics runtime.
 
-`--workers 5` runs up to five independent cases concurrently. Set it to one to run cases sequentially. Both views use the same computed fields. For development, clone the repository and run `python -m pip install -e ".[cryogenic,fast,visual,test]"`.
+`--workers 5` runs up to five independent cases concurrently. Set it to one to run cases sequentially. Both views use the same computed fields. For development, clone the repository and run `python -m pip install -e ".[cryogenic,fast,geometry,visual,test]"`.
 
 Version 0.1.0a4 was verified from the public PyPI wheel in a clean Windows x64 environment with Python 3.12. The basic LH₂ example produced 14 one-second fields and a peak volume of 34.5 m³ at or above 4 vol%. The six obstacle cases reproduced the bundled reference peak volumes and generated 14 playable MP4s and 14 PNGs. [Reference peak volumes](examples/obstacles/case-metrics.json) · [Publishing run](https://github.com/lyullee/SwiftFlowDispersion/actions/runs/50311406974)
 
@@ -197,6 +215,25 @@ print(summary["peak_volume_above_4volpct_m3"])
 ~~~
 
 Use `swiftflow_dispersion.batch.run_batch` for independent cases and `swiftflow_dispersion.exchange.export_diagnostic` for digital-twin files.
+
+### Run a two-level cut mesh from JSON
+
+A top-level `refinement` object selects local time stepping in the same
+`swiftflow-dispersion OUTPUT.npz --case INPUT.json --profile` command. The
+[refined JSON example](src/swiftflow_dispersion/demo_data/refined_vapor.json)
+uses a wind turn, a vapor pulse and a shutoff. See the
+[JSON settings and output arrays](docs/REFINED_TRANSPORT.md#run-the-refined-mesh-from-json).
+Install the `geometry` extra for cut-cell clipping and the `fast` extra when
+using `"compile_flux": true`.
+
+### Reuse a two-level facility mesh and changing wind
+
+For an opening or barrier that needs finer cells, the optional cut-cell API keeps
+a 2:1 fine block inside a larger coarse grid. Prepare the projected winds once,
+then run multiple prescribed hydrogen vapor histories with conservative local
+time stepping. A frame observer reports instantaneous 0.5 and 4 vol% cloud
+volume, maximum horizontal reach, and contact with open domain boundaries.
+See the [runnable example](docs/REFINED_TRANSPORT.md#reusable-run-with-a-wind-turn-and-source-shutoff) and [numerical comparison](docs/BOX056_RESULTS.md).
 
 ## Validation and model scope
 

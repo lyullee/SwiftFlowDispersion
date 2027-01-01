@@ -1,5 +1,18 @@
 # Release notes
 
+## Unreleased — two-level facility transport
+
+- Select a 2:1 refined cut mesh from the existing CLI and Python scenario runner.
+  Use a prescribed vapor history and wind changes within a single simulation.
+- Reuse the most recent compatible projected winds and geometry per batch worker.
+- Track cloud reach, volume, boundary contact and cumulative hydrogen transfer
+  at designated passages. Keep instantaneous diagnostics even in latest mode.
+- Support opt-in compiled transport with multiple threads inside one case.
+  Preserve donor order and conservative coarse–fine exchange.
+- Prevent duplicate final frames when the output interval rounds to the stop time.
+
+[Run a synthetic case](docs/REFINED_TRANSPORT.md) · [Numerical checks](docs/BOX056_RESULTS.md)
+
 ## 0.1.0a5
 
 - Adds optional stationary face-wind caches to the single-case CLI, batch manifests, and Python API.

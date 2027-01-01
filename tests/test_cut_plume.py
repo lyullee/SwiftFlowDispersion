@@ -5,12 +5,13 @@ import pytest
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import shortest_path
 
-from swiftflow_dispersion.cut_geometry import rasterize_prisms
+from swiftflow_dispersion.cut_geometry import binary_cut_geometry, rasterize_prisms
 from swiftflow_dispersion.cut_plume import _ground_contact_area, run_cut_plume
 from swiftflow_dispersion.cut_plume_budget import CutPlumeBudget
 from swiftflow_dispersion.cut_transport import build_cut_network, project_cut_flow, project_cut_source_expansion
 from swiftflow_dispersion.cut_transport import prepare_cut_source_expansion, project_cut_vertical_drift
-from swiftflow_dispersion.plume import PlumeCoupling, run_plume
+from swiftflow_dispersion.plume import CP_H2, PlumeCoupling, run_plume
+from swiftflow_dispersion.source_geometry import VaporSourceBox, cut_box_source_weights
 from swiftflow_dispersion.transport import CartesianGrid, ReleaseHistory
 from swiftflow_dispersion.wind import FaceWind
 
@@ -263,3 +264,63 @@ def test_neutral_density_produces_no_buoyancy_pressure_field():
     candidate = run_cut_plume(flow, geometry, sources, **settings, buoyancy_pressure_interval_s=.2)
     assert candidate.buoyancy_pressure.solves == 0
     np.testing.assert_allclose(candidate.means, control.means, rtol=1e-7, atol=1e-10)
+
+
+
+def test_box_source_respects_cut_wall_and_conserves_mass_and_enthalpy():
+    grid = CartesianGrid((2, 2, 2), (1., 1., 1.))
+    geometry = rasterize_prisms(grid, boxes=[(.3, 0., .2, 2., 1.)])
+    network = build_cut_network(grid, geometry)
+    source = VaporSourceBox((.55, .5, .2), (.75, 1.5, .8))
+    weights = cut_box_source_weights(network, source)
+    expected = {network.node_at((.65, y, .5)): .5 for y in (.75, 1.25)}
+    assert dict(weights) == pytest.approx(expected)
+    with pytest.raises(ValueError, match="solid cut volume"):
+        cut_box_source_weights(network, VaporSourceBox((.2, .5, .2), (.75, 1.5, .8)))
+
+    zero_wind = np.zeros((*geometry.solid.shape, 3))
+    flow = project_cut_flow(network, zero_wind, zero_wind)
+    history = ReleaseHistory((0., 1.), (.2,))
+    result = run_cut_plume(flow, geometry, [(source, history, 100.)],
+                           diagnose=lambda mass, cold: (None, np.full_like(mass, 100.), np.ones_like(mass)),
+                           ambient_density_kg_m3=1., ambient_temperature_k=200.,
+                           coupling=PlumeCoupling(buoyancy_length_m=1., buoyancy_model="mixture_inertia"),
+                           duration_s=1., output_interval_s=.5, max_step_s=.25)
+    assert result.emitted[0] == pytest.approx(.2)
+    assert result.emitted[1] == pytest.approx(.2 * 100. * CP_H2)
+    np.testing.assert_allclose(result.retained, result.emitted)
+
+
+def test_binary_cut_mask_has_blocked_faces_and_supports_point_sources():
+    grid = CartesianGrid((3, 1, 1), (1., 1., 1.))
+    solid = np.array([[[False, True, False]]])
+    geometry = binary_cut_geometry(grid, solid)
+    network = build_cut_network(grid, geometry)
+    np.testing.assert_array_equal(geometry.open_xyz[0], [[[1., 0., 0., 1.]]])
+    assert network.node_at((.5, .5, .5)) == 0
+    with pytest.raises(ValueError, match="no connected fluid"):
+        network.node_at((1.5, .5, .5))
+
+def test_compiled_cut_exchange_matches_conservative_reference():
+    pytest.importorskip("numba")
+    from swiftflow_dispersion.cut_transport import cut_exchange_operator
+
+    grid = CartesianGrid((3, 3, 2), (.4, .5, .6))
+    geometry = rasterize_prisms(grid, boxes=[(.55, .5, .1, .5, .6)])
+    network = build_cut_network(grid, geometry)
+    wind = np.broadcast_to((.6, -.2, 0.), (*geometry.solid.shape, 3))
+    flow = project_cut_flow(network, wind, wind)
+    regular, outward = cut_exchange_operator(flow, (.05, .01, .03))
+    compiled, compiled_outward = cut_exchange_operator(flow, (.05, .01, .03), compile_flux=True)
+    assert compiled_outward == outward
+    mass = np.zeros((len(network.parent), 3))
+    mass[0] = (.2, 100., -3.)
+    mass[1, 1] = 5.
+    mass[3, 2] = 1.
+    for state in (mass[:, 0].copy(), mass, mass.astype(np.float32), mass.astype(int)):
+        dt = .7 / outward
+        computed, escaped = compiled(state, dt)
+        expected, expected_escaped = regular(state, dt)
+        np.testing.assert_allclose(computed, expected, rtol=1.e-13, atol=1.e-14)
+        np.testing.assert_allclose(escaped, expected_escaped, rtol=1.e-13, atol=1.e-14)
+        np.testing.assert_allclose(computed.sum(axis=0) + escaped, state.sum(axis=0, dtype=float), atol=1.e-13)

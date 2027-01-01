@@ -620,3 +620,234 @@ def damp_and_accumulate_parallel(average, before, after, half_step, fraction):
     for k in prange(after.shape[0]):
         _damp_and_accumulate_plane(np.int64(k), average, before, after, half_step, fraction, damped[k])
     return damped.sum(axis=0)
+
+
+@njit(cache=True, nogil=True)
+def advance_cut_exchange(state, dt, outward, lost_rate, recipients, offsets, rates):
+    """Apply the donor-oriented cut-network stencil, skipping exact zero states."""
+    update = np.zeros_like(state)
+    loss = np.zeros(state.shape[1])
+    for donor in range(len(outward)):
+        active = False
+        for channel in range(state.shape[1]):
+            active |= state[donor, channel] != 0.
+        if not active:
+            continue
+        retained = 1. - dt * outward[donor]
+        escaped = dt * lost_rate[donor]
+        for channel in range(state.shape[1]):
+            update[donor, channel] += retained * state[donor, channel]
+            loss[channel] += escaped * state[donor, channel]
+        for edge in range(offsets[donor], offsets[donor + 1]):
+            receiver = recipients[edge]
+            fraction = dt * rates[edge]
+            for channel in range(state.shape[1]):
+                update[receiver, channel] += fraction * state[donor, channel]
+    return update, loss
+
+
+@njit(cache=True, nogil=True)
+def advance_cut_exchange_into(state, dt, outward, lost_rate, recipients, offsets, rates, update):
+    """Apply the three-channel donor stencil into a reusable destination."""
+    update.fill(0.)
+    escaped_mass = escaped_cold = escaped_momentum = 0.
+    for donor in range(len(outward)):
+        mass, cold, momentum = state[donor, 0], state[donor, 1], state[donor, 2]
+        if mass == 0. and cold == 0. and momentum == 0.:
+            continue
+        retained = 1. - dt * outward[donor]
+        escaped = dt * lost_rate[donor]
+        update[donor, 0] += retained * mass
+        update[donor, 1] += retained * cold
+        update[donor, 2] += retained * momentum
+        escaped_mass += escaped * mass
+        escaped_cold += escaped * cold
+        escaped_momentum += escaped * momentum
+        for edge in range(offsets[donor], offsets[donor + 1]):
+            receiver = recipients[edge]
+            fraction = dt * rates[edge]
+            update[receiver, 0] += fraction * mass
+            update[receiver, 1] += fraction * cold
+            update[receiver, 2] += fraction * momentum
+    return np.array((escaped_mass, escaped_cold, escaped_momentum))
+
+
+@njit(cache=True, nogil=True, parallel=True)
+def gather_cut_exchange_parallel(state, dt, outward, lost_rate, donors, offsets, rates, exits, update):
+    """Own one receiving cell per iteration and sum in the serial donor order."""
+    for receiver in prange(len(outward)):
+        mass = cold = momentum = 0.
+        for edge in range(offsets[receiver], offsets[receiver+1]):
+            donor = donors[edge]
+            if donor == receiver:
+                fraction = 1. - dt * outward[receiver]
+            else:
+                fraction = dt * rates[edge]
+            mass += fraction * state[donor, 0]
+            cold += fraction * state[donor, 1]
+            momentum += fraction * state[donor, 2]
+        update[receiver, 0] = mass
+        update[receiver, 1] = cold
+        update[receiver, 2] = momentum
+    escaped_mass = escaped_cold = escaped_momentum = 0.
+    for donor in exits:
+        fraction = dt * lost_rate[donor]
+        escaped_mass += fraction * state[donor, 0]
+        escaped_cold += fraction * state[donor, 1]
+        escaped_momentum += fraction * state[donor, 2]
+    return np.array((escaped_mass, escaped_cold, escaped_momentum))
+
+
+@njit(cache=True, nogil=True)
+def cut_vertical_faces_into(slip, left, right, area, volume, weights, moving, forward, reverse,
+                            touched, seen, outgoing, incoming):
+    """Keep active faces in reference order and reset the CFL workspace for reuse."""
+    count = node_count = 0
+    for face in range(len(left)):
+        low, high = left[face], right[face]
+        a, b = slip[low], slip[high]
+        if a == 0. and b == 0.:
+            continue
+        if weights is None:
+            velocity = .5 * (a + b)
+        else:
+            weight = weights[face]
+            velocity = weight * a + (1. - weight) * b
+        flux = velocity * area[face]
+        if flux == 0.:
+            continue
+        a = max(flux, 0.) / volume[low]
+        b = max(-flux, 0.) / volume[high]
+        outgoing[low] += a
+        incoming[high] += b
+        moving[count] = face
+        forward[count], reverse[count] = a, b
+        count += 1
+        for node in (low, high):
+            if not seen[node]:
+                seen[node] = True
+                touched[node_count] = node
+                node_count += 1
+    peak = 0.
+    for index in range(node_count):
+        node = touched[index]
+        peak = max(peak, outgoing[node] + incoming[node])
+        outgoing[node] = incoming[node] = 0.
+        seen[node] = False
+    return count, node_count, peak
+
+
+@njit(cache=True, nogil=True)
+def apply_cut_vertical_step_into(state, left, right, moving, forward, reverse, touched, step,
+                                 incoming, outgoing, transfer):
+    """Keep incoming and outgoing sums separate until the conservative update."""
+    for node in touched:
+        for channel in range(state.shape[1]):
+            incoming[node, channel] = 0.
+            outgoing[node, channel] = 0.
+    for index in range(len(moving)):
+        face = moving[index]
+        low, high = left[face], right[face]
+        for channel in range(state.shape[1]):
+            flux = step * (forward[index] * state[low, channel] - reverse[index] * state[high, channel])
+            if transfer is not None:
+                transfer[index, channel] = flux
+            incoming[high, channel] += flux
+            outgoing[low, channel] += flux
+    for node in touched:
+        for channel in range(state.shape[1]):
+            state[node, channel] += incoming[node, channel] - outgoing[node, channel]
+
+
+@njit(cache=True, nogil=True, parallel=True)
+def apply_cut_vertical_step_parallel(state, left, right, moving, forward, reverse, touched, step, transfer,
+                                     positions, incoming_faces, incoming_offsets, outgoing_faces, outgoing_offsets):
+    """Calculate transfers per face, then update independent nodes in parallel."""
+    for index in prange(len(moving)):
+        face = moving[index]
+        low, high = left[face], right[face]
+        for channel in range(state.shape[1]):
+            transfer[index, channel] = step * (forward[index] * state[low, channel]
+                                              - reverse[index] * state[high, channel])
+    for index in prange(len(touched)):
+        node = touched[index]
+        in_mass = in_cold = in_momentum = 0.
+        out_mass = out_cold = out_momentum = 0.
+        for j in range(incoming_offsets[node], incoming_offsets[node+1]):
+            slot = positions[incoming_faces[j]]
+            if slot >= 0:
+                in_mass += transfer[slot, 0]
+                in_cold += transfer[slot, 1]
+                in_momentum += transfer[slot, 2]
+        for j in range(outgoing_offsets[node], outgoing_offsets[node+1]):
+            slot = positions[outgoing_faces[j]]
+            if slot >= 0:
+                out_mass += transfer[slot, 0]
+                out_cold += transfer[slot, 1]
+                out_momentum += transfer[slot, 2]
+        state[node, 0] += in_mass - out_mass
+        state[node, 1] += in_cold - out_cold
+        state[node, 2] += in_momentum - out_momentum
+
+
+@njit(cache=True, nogil=True)
+def cut_bridge_transfer(state, left, right, positive, negative, step, transfer):
+    """Read the old interface state before the carrier stencil overwrites its destination."""
+    for face in range(len(left)):
+        a, b = positive[face, 0], negative[face, 0]
+        for channel in range(state.shape[1]):
+            transfer[face, channel] = step * (a * state[left[face], channel] - b * state[right[face], channel])
+
+
+@njit(cache=True, nogil=True)
+def apply_cut_bridge_transfer(state, left, right, transfer):
+    """Apply the left and right scatter passes in their existing order."""
+    for face in range(len(left)):
+        for channel in range(state.shape[1]):
+            state[left[face], channel] += -transfer[face, channel]
+    for face in range(len(right)):
+        for channel in range(state.shape[1]):
+            state[right[face], channel] += transfer[face, channel]
+
+
+@njit(cache=True, nogil=True)
+def integrate_cut_step(integral, before, after, dt):
+    """Accumulate the same trapezoidal cell means without full-size temporaries."""
+    half_step = .5 * dt
+    for i in range(len(integral)):
+        for j in range(integral.shape[1]):
+            integral[i, j] += half_step * (before[i, j] + after[i, j])
+
+@njit(cache=True, nogil=True)
+def cut_momentum_cells(stored, occupied, density, valid, ambient_density, volume, length_m, dt, limit, gravity):
+    """Update active cells and retain the vectors for the original momentum ledger."""
+    slip = np.zeros_like(stored)
+    inertia = np.empty(len(stored))
+    acceleration = np.empty(len(stored))
+    damping = np.empty(len(stored))
+    capped = np.empty(len(stored))
+    active = sample = 0
+    drag_scale = 4. * dt / length_m
+    for cell in range(len(stored)):
+        occupied_here = occupied[cell]
+        if not occupied_here and stored[cell] == 0.:
+            continue
+        rho = ambient_density
+        if occupied_here:
+            if valid[sample] and density[sample] > 0.:
+                rho = density[sample]
+            sample += 1
+        effective_density = max(rho, ambient_density)
+        mass = effective_density * volume[cell]
+        force = gravity * (ambient_density - rho) / effective_density
+        accelerated = stored[cell] / mass + dt * force
+        updated = 2. * accelerated / (1. + np.sqrt(1. + drag_scale * abs(accelerated)))
+        velocity = min(max(updated, -limit), limit)
+        slip[cell] = velocity
+        stored[cell] = mass * velocity
+        inertia[active] = mass
+        acceleration[active] = force
+        damping[active] = accelerated - updated
+        capped[active] = updated - velocity
+        active += 1
+    return slip, inertia[:active], acceleration[:active], damping[:active], capped[:active]

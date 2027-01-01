@@ -1,4 +1,4 @@
-"""Run a small synthetic smoke case and store its passive mass field."""
+"""Run a hydrogen JSON case or a synthetic passive-scalar smoke test."""
 
 import argparse
 import json
@@ -36,6 +36,8 @@ def main():
         from .scenario import run_hydrogen_case
 
         case = json.loads(args.case.read_text(encoding="utf-8"))
+        if "refinement" in case and (cache_path is not None or args.exchange_dir is not None):
+            parser.error("Refined cases use leaf NPZ output and an internally projected wind history")
         if args.exchange_dir is not None and case.get("output_mode") == "latest":
             parser.error("--exchange-dir requires the full field history; latest NPZ is already a standalone preview")
         wind = None

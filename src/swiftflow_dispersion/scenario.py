@@ -702,6 +702,12 @@ def _compact_point_weights(stencils, fluid):
 
 def run_hydrogen_case(case, output, *, profile=False, wind_plan=None, reuse_projection=True, prepared_wind=None):
     """Read explicit vapor/pool source locations and write diagnostic fields."""
+    if "refinement" in case:
+        from .refined_scenario import run_refined_case
+
+        if wind_plan is not None or prepared_wind is not None:
+            raise ValueError("Refined transport builds its own projected wind history")
+        return run_refined_case(case, output, profile=profile)
     started = perf_counter()
     compression = case.get("output_compression_level", 6)
     if type(compression) is not int or not 0 <= compression <= 9:

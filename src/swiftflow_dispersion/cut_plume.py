@@ -7,11 +7,21 @@ from .cut_transport import (
     project_cut_vertical_drift,
 )
 from .moisture import CP_AIR, M_AIR, M_H2, R
+from .source_geometry import VaporSourceBox
 from .plume import (
     BuoyancyPressureDiagnostics, CP_H2, GRAVITY, MINIMUM_FEEDBACK_KG_M3, PlumeResult,
     ThermalExpansionBudget, VerticalImpulse,
     _mixture_momentum_step, source_cold_enthalpy,
 )
+
+
+def _cut_time_bounds(duration_s, output_interval_s):
+    """Return nonempty output intervals with the final endpoint included once."""
+    candidates = np.arange(output_interval_s, duration_s, output_interval_s)
+    # arange can include the stop, or represent the same endpoint one ulp below it.
+    interior = candidates[candidates < np.nextafter(duration_s, -np.inf)]
+    ends = np.r_[interior, duration_s]
+    return np.column_stack((np.r_[0., ends[:-1]], ends))
 
 
 def _ground_contact_area(network, geometry):
@@ -30,13 +40,15 @@ def _ground_contact_area(network, geometry):
     return area
 
 
-def _vertical_exchange(state, slip, left, right, area, volume, dt, budget=None):
+def _vertical_exchange(state, slip, left, right, area, volume, dt, budget=None, left_weight=.5):
     """Advect all extensive variables with equal and opposite internal fluxes."""
-    flux = .5 * (slip[left] + slip[right]) * area
-    if budget is None:
-        # Cells outside the moving cloud contribute no exchange. A regional
-        # budget instead expects fluxes in the original full face order.
-        moving = flux != 0.
+    a, b = slip[left], slip[right]
+    velocity = left_weight * a + (1. - left_weight) * b if np.ndim(left_weight) else .5 * (a + b)
+    flux = velocity * area
+    sparse_audit = getattr(budget, "vertical_sparse", None)
+    if budget is None or sparse_audit is not None:
+        # Compact silent faces. Sparse observers also receive original indices.
+        moving = np.flatnonzero(flux != 0.)
         left, right, flux = left[moving], right[moving], flux[moving]
     forward = np.maximum(flux, 0.) / volume[left]
     reverse = np.maximum(-flux, 0.) / volume[right]
@@ -47,7 +59,9 @@ def _vertical_exchange(state, slip, left, right, area, volume, dt, budget=None):
     step = dt / nsteps
     for _ in range(nsteps):
         transfer = step * (forward[:, None] * state[left] - reverse[:, None] * state[right])
-        if budget is not None:
+        if sparse_audit is not None:
+            sparse_audit(moving, transfer)
+        elif budget is not None:
             budget.vertical(transfer)
         for channel in range(state.shape[1]):
             state[:, channel] += (np.bincount(right, weights=transfer[:, channel], minlength=count)
@@ -62,10 +76,10 @@ def run_cut_plume(flow, geometry, sources, *, diagnose, ambient_density_kg_m3, a
                   expansion_outlet_axis=0, expansion_outlet_side=1, buoyancy_pressure_interval_s=None,
                    carrier_schedule=(), regional_budget=None, transport_flux="upwind",
                    structured_pressure_preconditioner=False, carrier_update=None,
-                   carrier_update_interval_s=1.):
+                   carrier_update_interval_s=1., compile_flux=False):
     """Use the same buoyancy/drag closure as the regular grid on a steady cut flow.
 
-    Sources are (point xyz, ReleaseHistory, vapor temperature or SpecificColdEnthalpy).
+    Sources are (point xyz or VaporSourceBox, ReleaseHistory, temperature or SpecificColdEnthalpy).
     All sources in a run share one clock. The feedback boundaries are sealed
     for vertical slip. Ground heating acts on the exposed domain floor.
     A positive source volume adds potential displacement through the
@@ -85,7 +99,9 @@ def run_cut_plume(flow, geometry, sources, *, diagnose, ambient_density_kg_m3, a
     The exponential carrier flux fits the steady local advection-diffusion
     problem on open faces. It applies the same exchange to all state channels.
     A structured pressure preconditioner can accelerate repeated outlet
-    projections with the same cut-network geometry.
+    projections with the same cut-network geometry. With the optional fast
+    dependency, compile_flux applies an equivalent conservative exchange
+    stencil and skips donors with an exactly zero transported state.
     """
     settings = (duration_s, output_interval_s, max_step_s, ambient_density_kg_m3, ambient_temperature_k)
     if min(settings) <= 0. or not np.isfinite(settings).all():
@@ -107,6 +123,8 @@ def run_cut_plume(flow, geometry, sources, *, diagnose, ambient_density_kg_m3, a
     if edges[-1] > duration_s or any(history.edges_s != edges for _, history, _ in sources):
         raise ValueError("Cut plume sources must use one clock within the run")
     net = flow.network
+    if (source_volume_m3_kg or thermal or buoyancy_pressure) and not hasattr(net, "grid"):
+        raise ValueError("Additional pressure feedback is not implemented for a refined cut network")
     weather_times = tuple(time for time, _ in carrier_schedule)
     if (not np.isfinite(weather_times).all() or
             any(not 0. <= time < duration_s or candidate.network is not net for time, candidate in carrier_schedule) or
@@ -126,16 +144,27 @@ def run_cut_plume(flow, geometry, sources, *, diagnose, ambient_density_kg_m3, a
         exchange = physical_conductance
         if transport_flux == "exponential":
             exchange = _exponential_conductance(carrier.interior_m3_s, exchange)
-        advance, rate = cut_exchange_operator(carrier, face_conductance=exchange)
+        advance, rate = cut_exchange_operator(carrier, face_conductance=exchange, compile_flux=compile_flux)
         return advance, rate, exchange
-    nodes = np.asarray([net.node_at(point) for point, _, _ in sources])
-    rates = np.asarray([history.rates_kg_s for _, history, _ in sources]).T
-    cold = np.asarray([source_cold_enthalpy(thermal, ambient_temperature_k) for _, _, thermal in sources])
+    allocations = []
+    for location, history, source_thermal in sources:
+        weights = (net.box_source_weights(location) if isinstance(location, VaporSourceBox)
+                   else [(net.node_at(location), 1.)])
+        enthalpy = source_cold_enthalpy(source_thermal, ambient_temperature_k)
+        for node, fraction in weights:
+            allocations.append((node, np.asarray(history.rates_kg_s) * fraction, enthalpy))
+    nodes, rates, cold = map(np.asarray, zip(*allocations, strict=True))
+    rates = rates.T
     volume = net.volume_m3
-    floor = _ground_contact_area(net, geometry)
+    floor = getattr(net, "floor_area_m2", None)
+    if floor is None:
+        floor = _ground_contact_area(net, geometry)
     vertical = net.link_axes == 2
     lower, upper = net.link_ends[vertical].T
     openings = net.link_area_m2[vertical]
+    left_weight = net.link_left_weight
+    if np.ndim(left_weight):
+        left_weight = left_weight[vertical]
     base = operator(flow)
     advance, rate, conductance = base
     ambient_flow = wind = flow
@@ -174,9 +203,8 @@ def run_cut_plume(flow, geometry, sources, *, diagnose, ambient_density_kg_m3, a
     emitted, exited = np.zeros(3), np.zeros(3)
     heat = drive = drag = limiter = rise = sink = 0.
     invalid = steps = 0
-    ends = np.r_[np.arange(output_interval_s, duration_s, output_interval_s), duration_s]
-    bounds = np.column_stack((np.r_[0., ends[:-1]], ends))
-    frames = np.empty((len(bounds), *net.grid.cells[::-1], 2), dtype=np.float32)
+    bounds = _cut_time_bounds(duration_s, output_interval_s)
+    frames = np.empty((len(bounds), *net.field_shape, 2), dtype=np.float32)
     for frame, (start, end) in enumerate(bounds):
         time = start
         integral = np.zeros_like(state[:, :2])
@@ -306,7 +334,8 @@ def run_cut_plume(flow, geometry, sources, *, diagnose, ambient_density_kg_m3, a
             if buoyancy_pressure:
                 accumulated_slip += dt * slip
             elif np.any(slip):
-                after = _vertical_exchange(after, slip, lower, upper, openings, volume, dt, regional_budget)
+                after = _vertical_exchange(after, slip, lower, upper, openings, volume, dt, regional_budget,
+                                           left_weight=left_weight)
             if 0 < index < len(edges):
                 feed = dt * rates[index - 1]
                 influx = np.column_stack((feed, feed*cold))

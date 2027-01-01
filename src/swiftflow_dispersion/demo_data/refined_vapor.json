@@ -1,0 +1,86 @@
+{
+  "cells": [
+    16,
+    12,
+    8
+  ],
+  "spacing_m": [
+    0.5,
+    0.5,
+    0.5
+  ],
+  "refinement": {
+    "lower_cell_xyz": [
+      5,
+      4,
+      0
+    ],
+    "fine_cells": [
+      8,
+      8,
+      8
+    ],
+    "mixing_speed_m_s": 2.0,
+    "passages": [
+      {
+        "x_m": 3.5,
+        "y_bounds_m": [
+          2.25,
+          3.25
+        ],
+        "z_bounds_m": [
+          0.25,
+          1.25
+        ]
+      }
+    ]
+  },
+  "ambient": {
+    "temperature_k": 293.15,
+    "pressure_pa": 101325.0
+  },
+  "wind": {
+    "reference_height_m": 3.0,
+    "roughness_m": 0.02,
+    "periods": [
+      {
+        "end_s": 0.73,
+        "speed_m_s": 2.0,
+        "from_deg": 270.0
+      },
+      {
+        "end_s": 2.0,
+        "speed_m_s": 2.0,
+        "from_deg": 250.0
+      }
+    ]
+  },
+  "source": {
+    "mode": "prescribed_vapor",
+    "times_s": [
+      0.0,
+      0.91,
+      1.21,
+      1.7
+    ],
+    "rates_kg_s": [
+      0.02,
+      0.035,
+      0.02
+    ],
+    "minimum_temperature_k": 80.0,
+    "temperature_k_by_interval": [
+      80.0,
+      80.0,
+      80.0
+    ],
+    "vapor_xyz_m": [
+      3.0,
+      2.75,
+      0.75
+    ]
+  },
+  "duration_s": 2.0,
+  "output_interval_s": 0.25,
+  "max_step_s": 0.2
+}

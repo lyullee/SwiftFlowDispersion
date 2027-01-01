@@ -51,17 +51,28 @@ def _load_wind(path, key):
                                         wind=weather, neutral_mixing=neutral_mixing))
 
 
+# Every spawned worker retains the latest compatible refined setup.
+_refined_setup_cache = {}
+
+
 def _run_case(directory, case, export, profile, cache_path):
     from .scenario import run_hydrogen_case
 
     directory.mkdir()
     _write_json(directory / "case.json", case)
-    wind = None
-    if cache_path is not None:
-        from .wind_library import _key
+    if "refinement" in case:
+        from .refined_scenario import run_refined_case
 
-        wind = _load_wind(cache_path, _key(case))
-    summary = run_hydrogen_case(case, directory / "field.npz", profile=profile, prepared_wind=wind)
+        if cache_path is not None or export:
+            raise ValueError("Refined batch cases use leaf NPZ output and an internally projected wind history")
+        summary = run_refined_case(case, directory / "field.npz", profile=profile, setup_cache=_refined_setup_cache)
+    else:
+        wind = None
+        if cache_path is not None:
+            from .wind_library import _key
+
+            wind = _load_wind(cache_path, _key(case))
+        summary = run_hydrogen_case(case, directory / "field.npz", profile=profile, prepared_wind=wind)
     timings = {}
     if export:
         from .exchange import export_diagnostic

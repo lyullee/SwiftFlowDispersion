@@ -42,11 +42,12 @@ def divergence(wind, spacing_xyz):
                zip((wind.u, wind.v, wind.w), (2, 1, 0), spacing_xyz))
 
 
-def inflow_field(grid, speed, from_deg, height, roughness, *, profile_only=False):
+def inflow_field(grid, speed, from_deg, height, roughness, *, profile_only=False, height_offset_m=0.):
     """Neutral logarithmic profile in ENU, with meteorological 'from' angle."""
-    if not np.isfinite([speed, from_deg, height, roughness]).all() or speed < 0 or min(height, roughness) <= 0:
+    if (not np.isfinite([speed, from_deg, height, roughness, height_offset_m]).all()
+            or min(speed, height_offset_m) < 0 or min(height, roughness) <= 0):
         raise ValueError("Invalid wind profile")
-    z = grid.centers_xyz_m[2]
+    z = grid.centers_xyz_m[2] + height_offset_m
     magnitude = speed * np.log1p(z / roughness) / np.log1p(height / roughness)
     angle = np.deg2rad(from_deg)
     direction = -np.array([np.sin(angle), np.cos(angle), 0.0])

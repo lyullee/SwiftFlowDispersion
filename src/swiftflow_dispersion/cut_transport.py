@@ -25,6 +25,26 @@ class CutNetwork:
     by_cell: dict
     slabs: dict
 
+    @property
+    def field_shape(self):
+        return self.grid.cells[::-1]
+
+    @property
+    def link_distance_m(self):
+        return np.asarray(self.grid.spacing_m)[self.link_axes]
+
+    @property
+    def link_left_weight(self):
+        return .5
+
+    def node_diffusivity(self, coefficients):
+        return np.broadcast_to(coefficients, self.field_shape).reshape(-1)[self.parent]
+
+    def box_source_weights(self, source):
+        from .source_geometry import cut_box_source_weights
+
+        return cut_box_source_weights(self, source)
+
     def node_at(self, xyz):
         """Locate a point in its actual fluid component, including split cells."""
         from shapely import Point
@@ -37,7 +57,7 @@ class CutNetwork:
             raise ValueError("Point is outside the cut grid")
         cell = tuple(ijk[::-1])
         point = Point(xyz[:2])
-        if any(lo <= xyz[2] <= hi and solid.covers(point) for lo, hi, solid in self.slabs[cell[0]]):
+        if any(lo <= xyz[2] <= hi and solid.covers(point) for lo, hi, solid in self.slabs.get(cell[0], ())):
             raise ValueError("Point lies in a solid obstruction")
         for node, pieces in self.by_cell.get(cell, ()):
             if pieces is None or any(lo <= xyz[2] <= hi and part.covers(point) for lo, hi, part in pieces):
@@ -207,7 +227,7 @@ def prepare_cut_projection(network):
     left, right = net.link_ends.T
     if not len(net.parent):
         raise ValueError("No fluid cells")
-    weight = net.link_area_m2 / np.asarray(net.grid.spacing_m)[net.link_axes]
+    weight = net.link_area_m2 / net.link_distance_m
     count = len(net.parent)
     indices = np.r_[left, right], np.r_[right, left]
     edges = sparse.coo_matrix((np.tile(weight, 2), indices), shape=(count, count)).tocsr()
@@ -224,7 +244,6 @@ def project_cut_flow(network, seed_m_s, boundary_m_s, *, plan=None):
     net = network
     if plan is not None and plan.network is not net:
         raise ValueError("The projection plan belongs to a different cut network")
-    left, right = net.link_ends.T
     cells = net.grid.cells[::-1]
     seed, boundary = np.asarray(seed_m_s), np.asarray(boundary_m_s)
     if any(field.shape != (*cells, 3) or not np.isfinite(field).all() for field in (seed, boundary)):
@@ -232,9 +251,27 @@ def project_cut_flow(network, seed_m_s, boundary_m_s, *, plan=None):
     if not len(net.parent):
         raise ValueError("No fluid cells")
     seed = seed.reshape(-1, 3)[net.parent]
-    axes = net.link_axes
-    initial = .5 * (seed[left, axes] + seed[right, axes]) * net.link_area_m2
     boundary = boundary.reshape(-1, 3)[net.parent[net.boundary_nodes], net.boundary_axes]
+    return project_cut_node_flow(net, seed, boundary, plan=plan)
+
+
+def project_cut_node_flow(network, seed_m_s, boundary_normal_m_s, *, plan=None):
+    """Project node-centred velocity seeds and axis-aligned boundary components."""
+    net = network
+    if plan is not None and plan.network is not net:
+        raise ValueError("The projection plan belongs to a different cut network")
+    seed = np.asarray(seed_m_s)
+    boundary = np.asarray(boundary_normal_m_s)
+    if seed.shape != (len(net.parent), 3) or boundary.shape != net.boundary_nodes.shape:
+        raise ValueError("Velocity seeds must match the cut network")
+    if not len(net.parent) or not np.isfinite(seed).all() or not np.isfinite(boundary).all():
+        raise ValueError("Projection requires nonempty finite node velocity seeds")
+    left, right = net.link_ends.T
+    axes = net.link_axes
+    weight = net.link_left_weight
+    a, b = seed[left, axes], seed[right, axes]
+    face_velocity = weight * a + (1. - weight) * b if np.ndim(weight) else .5 * (a + b)
+    initial = face_velocity * net.link_area_m2
     normal = boundary * net.boundary_side * net.boundary_area_m2
     rhs = -CutFlow(net, initial, normal).imbalance()
     if np.max(abs(rhs)) <= 1e-13:
@@ -317,7 +354,7 @@ def prepare_cut_source_expansion(network, *, outlet_axis=0, outlet_side=1, allow
     nodes = net.boundary_nodes[out]
     conductance = net.boundary_area_m2[out] / (.5 * net.grid.spacing_m[outlet_axis])
     first, second = net.link_ends.T
-    interior = net.link_area_m2 / np.asarray(net.grid.spacing_m)[net.link_axes]
+    interior = net.link_area_m2 / net.link_distance_m
     solve = _regular_outlet_potential(net, outlet_axis, outlet_side)
     if solve is None:
         plan = prepare_cut_projection(net)
@@ -376,6 +413,7 @@ def project_cut_vertical_drift(network, vertical_flux_m3_s, pressure):
 def _diffusion_conductance(net, diffusivity_xyz_m2_s):
     left, right = net.link_ends.T
     axes = net.link_axes
+    distances = net.link_distance_m
     conductance = np.zeros(len(axes))
     if len(diffusivity_xyz_m2_s) != 3:
         raise ValueError("Supply three directional diffusivities")
@@ -385,11 +423,17 @@ def _diffusion_conductance(net, diffusivity_xyz_m2_s):
             raise ValueError("Directional diffusivities must be finite and nonnegative")
         links = axes == component
         if coeff.ndim:
-            values = np.broadcast_to(coeff, net.grid.cells[::-1]).reshape(-1)[net.parent]
+            values = net.node_diffusivity(coeff)
             lower, upper = values[left[links]], values[right[links]]
-            coeff = np.divide(2. * lower * upper, lower + upper, out=np.zeros_like(lower),
-                              where=lower + upper > 0.)
-        conductance[links] = net.link_area_m2[links] * coeff / net.grid.spacing_m[component]
+            weight = net.link_left_weight
+            if np.ndim(weight):
+                weight = weight[links]
+                resistance = (1. - weight) * upper + weight * lower
+                coeff = np.divide(lower * upper, resistance, out=np.zeros_like(lower), where=resistance > 0.)
+            else:
+                coeff = np.divide(2. * lower * upper, lower + upper, out=np.zeros_like(lower),
+                                  where=lower + upper > 0.)
+        conductance[links] = net.link_area_m2[links] * coeff / distances[links]
     return conductance
 
 
@@ -408,16 +452,23 @@ def _exponential_conductance(volume_flux, diffusion_conductance):
     return conductance
 
 
+def _cut_face_rates(flow, conductance):
+    net = flow.network
+    left, right = net.link_ends.T
+    positive = (np.maximum(0., flow.interior_m3_s) + conductance) / net.volume_m3[left]
+    negative = (np.maximum(0., -flow.interior_m3_s) + conductance) / net.volume_m3[right]
+    lost_rate = np.bincount(net.boundary_nodes, weights=np.maximum(0., flow.boundary_out_m3_s),
+                           minlength=len(net.parent)) / net.volume_m3
+    return positive, negative, lost_rate
+
+
 def _exchange_rates(flow, diffusivity_xyz_m2_s, *, face_conductance=None):
     net = flow.network
     left, right = net.link_ends.T
     conductance = (_diffusion_conductance(net, diffusivity_xyz_m2_s)
                    if face_conductance is None else face_conductance)
-    positive = (np.maximum(0., flow.interior_m3_s) + conductance) / net.volume_m3[left]
-    negative = (np.maximum(0., -flow.interior_m3_s) + conductance) / net.volume_m3[right]
+    positive, negative, lost_rate = _cut_face_rates(flow, conductance)
     count = len(net.parent)
-    lost_rate = np.bincount(net.boundary_nodes, weights=np.maximum(0., flow.boundary_out_m3_s),
-                           minlength=count) / net.volume_m3
     outward = np.bincount(left, weights=positive, minlength=count) + np.bincount(right, weights=negative, minlength=count)
     outward += lost_rate
     influx = sparse.coo_matrix((np.r_[positive, negative], (np.r_[right, left], np.r_[left, right])),
@@ -425,9 +476,24 @@ def _exchange_rates(flow, diffusivity_xyz_m2_s, *, face_conductance=None):
     return outward, influx, lost_rate
 
 
-def cut_exchange_operator(flow, diffusivity_xyz_m2_s=(0., 0., 0.), *, face_conductance=None):
+def cut_exchange_operator(flow, diffusivity_xyz_m2_s=(0., 0., 0.), *, face_conductance=None,
+                          compile_flux=False):
     """Advance extensive quantities using a common physical face on both sides."""
     outward, influx, lost_rate = _exchange_rates(flow, diffusivity_xyz_m2_s, face_conductance=face_conductance)
+    if compile_flux:
+        from .fast_flux import advance_cut_exchange
+
+        donors = influx.T.tocsr()
+        donors.eliminate_zeros()
+
+        def compiled(mass, dt):
+            mass = np.asarray(mass, dtype=float)
+            state = mass[:, None] if mass.ndim == 1 else mass
+            update, loss = advance_cut_exchange(state, dt, outward, lost_rate,
+                                                donors.indices, donors.indptr, donors.data)
+            return (update[:, 0], loss[0]) if mass.ndim == 1 else (update, loss)
+
+        return compiled, float(outward.max())
 
     def advance(mass, dt):
         shape = (len(outward),) + (1,) * (mass.ndim - 1)
